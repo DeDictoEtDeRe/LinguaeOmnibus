@@ -13,6 +13,7 @@
   },
   "scripts": {
     "download-databases": "php bin/download_databases.php",
-    "migrate": "php bin/migrate.php"
+    "migrate": "php bin/migrate.php",
+    "db": "php bin/database_cli.php"
   }
 }

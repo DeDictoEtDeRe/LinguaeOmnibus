@@ -213,7 +213,7 @@ final class LanguageRegistry
                 ],
                 'nouns' => [
                     'coverage' => 'limited',
-                    'description' => 'Nominative singular and plural only. Specify gender and plural ending; umlaut and case forms are not inferred.',
+                    'description' => 'Shows Nominativ, Genitiv, Akkusativ, and Dativ in singular and plural, with bestimmt and unbestimmt forms. Supply lexical gender and the plural ending; umlaut and irregular alternations are not inferred.',
                     'fields' => [
                         [
                             'name' => 'gender',

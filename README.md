@@ -127,8 +127,10 @@ malformed JSON returns `400`.
   with an explicitly selected `haben`/`sein` auxiliary. Both paths render 15
   mandatory TAM slots; optional duplicate/alias slots are marked separately,
   and the optional imperative-perfect construction is emitted only for a
-  lexeme explicitly flagged for it. German nouns remain limited to nominative
-  singular/plural with gender and plural ending supplied.
+  lexeme explicitly flagged for it. German noun search displays Nominativ,
+  Genitiv, Akkusativ, and Dativ in singular and plural, with bestimmt and
+  unbestimmt forms. The user supplies lexical gender and the plural ending;
+  umlaut and irregular alternations are not inferred.
 
 These are initial rule-based vertical slices, not complete grammars. The Latin
 verb endpoint models a regular first-conjugation template; it does not infer
@@ -139,8 +141,8 @@ subject. Periphrastic entries are representative examples, not full secondary
 paradigms. German strong and mixed verbs beyond curated lexicon entries,
 prefixed verbs, and unsupplied principal parts are not inferred. The weak-verb
 generator applies only to simple verbs whose class and perfect auxiliary are
-known. German noun case endings,
-umlaut plurals, irregular verbs and nouns, French irregular verbs other than
+known. German noun umlaut alternations and irregular nouns, French irregular
+verbs other than
 `aller`, French `-ger`/`-cer` spelling changes, and English irregular verbs
 outside the local lexicon are not generated. The regular `-ir` path excludes
 known irregular -ir verbs, and the regular `-re` path excludes known irregular
@@ -188,6 +190,37 @@ deploying. The container profile installs `pdo_sqlite`, applies migrations at
 startup, and persists the database in a named volume. The seeded Wiktionary records include source URLs, retrieval date, contributor
 attribution, and CC BY-SA 4.0 license metadata; retain attribution and
 share-alike obligations when redistributing those records.
+
+## Inspecting the local database
+
+The application uses one local SQLite database for the curated verb records and
+lexical senses. It is not a downloaded German dictionary: the German noun
+search is currently backed only by the curated `lexeme_senses` rows, while
+German verb principal parts are stored in `german_verb_lexemes` and
+`german_verb_forms`.
+
+Use the read-only command-line browser from the repository root:
+
+```text
+php -d extension=pdo_sqlite backend/bin/database_cli.php path
+php -d extension=pdo_sqlite backend/bin/database_cli.php tables
+php -d extension=pdo_sqlite backend/bin/database_cli.php de nouns
+php -d extension=pdo_sqlite backend/bin/database_cli.php de noun Auto
+php -d extension=pdo_sqlite backend/bin/database_cli.php de verbs
+php -d extension=pdo_sqlite backend/bin/database_cli.php de verb gehen
+```
+
+Add `--json` to any command for machine-readable output. The CLI only runs
+fixed prepared queries; it does not accept arbitrary SQL.
+
+The current German data is intentionally small:
+
+- `de nouns` currently lists only `Auto`, from the curated `lexeme_senses`
+  table.
+- `de verbs` currently lists `gehen`, from the curated German verb tables.
+- There is no downloaded German dictionary database in
+  `data/databases.json`; the manifest currently contains CC-CEDICT, which is
+  a Chinese-English database.
 
 ## English gloss coverage
 

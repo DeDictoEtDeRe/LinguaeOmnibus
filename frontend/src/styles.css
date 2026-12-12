@@ -184,6 +184,15 @@ td code { color: #6d2839; font-size: .78rem; }
 .source-attribution { display: block; margin-top: .25rem; color: #655f54; font: .75rem/1.4 system-ui, sans-serif; }
 .noun-forms { padding: 0; list-style: none; }
 .noun-forms li { display: flex; flex-wrap: wrap; gap: .8rem; padding: .65rem 0; border-bottom: 1px solid #c5bdac; }
+.noun-declension { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
+.noun-declension table caption {
+  padding: .65rem .75rem;
+  color: #25364a;
+  background: #eee7d9;
+  font: 600 .9rem system-ui, sans-serif;
+  text-align: left;
+}
+.noun-declension td { font-size: 1.05rem; }
 .error-message { margin-top: 1rem; color: #8d1c1c; font-family: system-ui, sans-serif; }
 
 @media (max-width: 680px) {
