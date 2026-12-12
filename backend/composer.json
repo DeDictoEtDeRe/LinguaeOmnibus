@@ -1,0 +1,18 @@
+{
+  "name": "linguaeomnibus/backend",
+  "description": "Multilingual morphology API for LinguaeOmnibus",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo_sqlite": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "LinguaeOmnibus\\": "src/"
+    }
+  },
+  "scripts": {
+    "download-databases": "php bin/download_databases.php",
+    "migrate": "php bin/migrate.php"
+  }
+}

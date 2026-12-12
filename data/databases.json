@@ -1,0 +1,16 @@
+{
+  "databases": [
+    {
+      "id": "cc-cedict-sqlite",
+      "title": "CC-CEDICT SQLite",
+      "url": "https://raw.githubusercontent.com/moyalabs/cc-cedict-sqlite/main/cedict.db",
+      "destination": "backend/var/cc-cedict.db",
+      "size": 32989184,
+      "sha256": "014E4414957EC020040F1CF0FCC769642466F82A49678775B4DF2E9DFBFF6D3C",
+      "sourceUrl": "https://github.com/moyalabs/cc-cedict-sqlite",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "attribution": "CC-CEDICT maintained by MDBG and community contributors"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+.git
+.github
+docs
+data
+**/node_modules
+**/dist
+**/vendor

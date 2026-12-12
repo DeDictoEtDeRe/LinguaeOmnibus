@@ -1,0 +1,46 @@
+services:
+  php-fpm:
+    build:
+      context: ../..
+      dockerfile: deploy/container/Dockerfile
+      target: php-fpm
+    expose:
+      - "9000"
+    networks:
+      - php-backend
+    volumes:
+      - linguaeomnibus-data:/var/lib/linguaeomnibus
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  lighttpd:
+    build:
+      context: ../..
+      dockerfile: deploy/container/Dockerfile
+      target: lighttpd
+    depends_on:
+      php-fpm:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - edge
+      - php-backend
+    restart: unless-stopped
+
+networks:
+  edge:
+  php-backend:
+    internal: true
+
+volumes:
+  linguaeomnibus-data:

@@ -1,0 +1,9 @@
+# Optional native HTTPS listener. Replace example.org with the deployed
+# hostname and use certificate files readable by the lighttpd process.
+server.modules += ( "mod_openssl" )
+
+$SERVER["socket"] == ":443" {
+  ssl.engine = "enable"
+  ssl.pemfile = "/etc/letsencrypt/live/example.org/fullchain.pem"
+  ssl.privkey = "/etc/letsencrypt/live/example.org/privkey.pem"
+}
