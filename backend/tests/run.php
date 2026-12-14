@@ -391,11 +391,26 @@ $assertSame('er hat gemacht', $form($weakParadigm, 'indikativ_perfekt')['surface
 $assertSame(15, count(array_filter($weakParadigm['forms'], static fn (array $candidate): bool => ($candidate['requirement'] ?? null) === 'mandatory')), 'German weak paradigm contains 15 mandatory TAM forms');
 $assertSame(5, count(array_filter($weakParadigm['forms'], static fn (array $candidate): bool => ($candidate['requirement'] ?? null) === 'optional')), 'Weak verbs omit unsupported optional imperative perfect');
 $assertSame('generated', $form($weakParadigm, 'indikativ_perfekt')['status'], 'German periphrastic constructions are marked generated');
-$assertSame('Autos', $form($german->inflect([
+$germanNounParadigm = $german->inflect([
     'lemma' => 'Auto',
     'gender' => 'neuter',
     'pluralEnding' => 's',
-]), 'plural_nominative')['surface'], 'German explicitly selected plural ending');
+]);
+$assertSame('Auto', $germanNounParadigm['lemma'], 'German noun lemma is preserved');
+$assertSame(16, count($germanNounParadigm['forms']), 'German noun paradigm contains 16 singular/plural article/case forms');
+$assertSame('des Autos', $form($germanNounParadigm, 'singular_definite_genitive')['surface'], 'German definite singular genitive');
+$assertSame('eines Autos', $form($germanNounParadigm, 'singular_indefinite_genitive')['surface'], 'German indefinite singular genitive');
+$assertSame('dem Auto', $form($germanNounParadigm, 'singular_definite_dative')['surface'], 'German definite singular dative');
+$assertSame('einem Auto', $form($germanNounParadigm, 'singular_indefinite_dative')['surface'], 'German indefinite singular dative');
+$assertSame('der Autos', $form($germanNounParadigm, 'plural_definite_genitive')['surface'], 'German definite plural genitive');
+$assertSame('Autos', $form($germanNounParadigm, 'plural_indefinite_nominative')['surface'], 'German indefinite plural uses no article');
+$germanTischParadigm = $german->inflect([
+    'lemma' => 'Tisch',
+    'gender' => 'masculine',
+    'pluralEnding' => 'e',
+]);
+$assertSame('des Tisches', $form($germanTischParadigm, 'singular_definite_genitive')['surface'], 'German arbitrary noun uses selected gender');
+$assertSame('den Tischen', $form($germanTischParadigm, 'plural_definite_dative')['surface'], 'German arbitrary noun uses selected plural ending');
 try {
     $german->conjugate(['lemma' => 'aufmachen', 'verbClass' => 'weak-simple', 'auxiliary' => 'haben']);
     throw new RuntimeException('Expected prefixed German verbs to be rejected.');

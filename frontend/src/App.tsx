@@ -455,9 +455,12 @@ const GermanNounResults = ({ result }: { result: NounResult }) => {
         </div>
       </div>
       <p className="field-note">{result.declension.note}</p>
+<<<<<<< HEAD
       {result.validationNote && (
         <p className="validation-note" role="note">{result.validationNote}</p>
       )}
+=======
+>>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
       {result.forms[0]?.source && (
         <p className="source-attribution">
           Source: <a href={result.forms[0].source} target="_blank" rel="noreferrer">German noun rules</a>

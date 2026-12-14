@@ -584,6 +584,64 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
         }
         $gender = MorphologyInput::choice($input, 'gender', ['masculine', 'feminine', 'neuter']);
         $pluralEnding = MorphologyInput::choice($input, 'pluralEnding', ['s', 'e', 'er', 'en', 'n', 'none']);
+<<<<<<< HEAD
+=======
+        $plural = $lemma . ($pluralEnding === 'none' ? '' : $pluralEnding);
+        $pluralDative = in_array($pluralEnding, ['e', 'er'], true)
+            ? $plural . 'n'
+            : $plural;
+        $singularGenitive = $gender === 'feminine'
+            ? $lemma
+            : $lemma . (preg_match('/(?:[aeiouäöü]|er|el|en|chen|lein|ismus|us|um|ion|ung|heit|keit|schaft|tät|ik|ie|or|eur|ist)$/iu', $lemma) === 1 ? 's' : 'es');
+        $cases = [
+            'nominative' => 'Nominativ',
+            'genitive' => 'Genitiv',
+            'accusative' => 'Akkusativ',
+            'dative' => 'Dativ',
+        ];
+        $forms = [];
+
+        foreach (['singular', 'plural'] as $number) {
+            foreach ($cases as $case => $caseLabel) {
+                $definiteArticle = $number === 'singular'
+                    ? self::singularDefiniteArticle($gender, $case)
+                    : self::pluralDefiniteArticle($case);
+                $nounSurface = $number === 'singular'
+                    ? ($case === 'genitive' ? $singularGenitive : $lemma)
+                    : ($case === 'dative' ? $pluralDative : $plural);
+
+                $forms[] = self::nounForm(
+                    $number,
+                    $case,
+                    $caseLabel,
+                    'definite',
+                    $definiteArticle . ' ' . $nounSurface,
+                    $gender
+                );
+
+                if ($number === 'singular') {
+                    $indefiniteArticle = self::singularIndefiniteArticle($gender, $case);
+                    $forms[] = self::nounForm(
+                        $number,
+                        $case,
+                        $caseLabel,
+                        'indefinite',
+                        $indefiniteArticle . ' ' . $nounSurface,
+                        $gender
+                    );
+                } else {
+                    $forms[] = self::nounForm(
+                        $number,
+                        $case,
+                        $caseLabel,
+                        'indefinite',
+                        $nounSurface,
+                        $gender
+                    );
+                }
+            }
+        }
+>>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
 
         // --- Cross-validate against the noun lexicon when available ---------
         $dbRecord = null;
@@ -701,6 +759,7 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             'language' => 'de',
             'partOfSpeech' => 'noun',
             'lemma' => $lemma,
+<<<<<<< HEAD
             'generatorVersion' => 'de-noun-3',
             'declension' => [
                 'pattern' => 'four-case singular and plural declension',
@@ -708,6 +767,12 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
                     . ($dbRecord !== null
                         ? 'Gender and plural ending cross-validated against the local lexicon.'
                         : 'Gender and the plural ending are user-supplied; the lemma is not in the local lexicon.'),
+=======
+            'generatorVersion' => 'de-noun-2',
+            'declension' => [
+                'pattern' => 'four-case singular and plural declension',
+                'note' => 'This limited pattern returns Nominativ, Genitiv, Akkusativ, and Dativ for singular and plural. Gender and the plural ending are supplied; umlaut, irregular, and lexical genitive/dative alternations are not inferred.',
+>>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
             ],
             'forms' => $forms,
         ];
@@ -750,6 +815,66 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             $form['status'] = 'attested';
         }
         return $form;
+    }
+
+    private static function singularDefiniteArticle(string $gender, string $case): string
+    {
+        $articles = [
+            'masculine' => ['nominative' => 'der', 'genitive' => 'des', 'accusative' => 'den', 'dative' => 'dem'],
+            'feminine' => ['nominative' => 'die', 'genitive' => 'der', 'accusative' => 'die', 'dative' => 'der'],
+            'neuter' => ['nominative' => 'das', 'genitive' => 'des', 'accusative' => 'das', 'dative' => 'dem'],
+        ];
+
+        return $articles[$gender][$case];
+    }
+
+    private static function singularIndefiniteArticle(string $gender, string $case): string
+    {
+        $articles = [
+            'masculine' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'einen', 'dative' => 'einem'],
+            'feminine' => ['nominative' => 'eine', 'genitive' => 'einer', 'accusative' => 'eine', 'dative' => 'einer'],
+            'neuter' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'ein', 'dative' => 'einem'],
+        ];
+
+        return $articles[$gender][$case];
+    }
+
+    private static function pluralDefiniteArticle(string $case): string
+    {
+        return [
+            'nominative' => 'die',
+            'genitive' => 'der',
+            'accusative' => 'die',
+            'dative' => 'den',
+        ][$case];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function nounForm(
+        string $number,
+        string $case,
+        string $caseLabel,
+        string $articleType,
+        string $surface,
+        string $gender
+    ): array {
+        $articleLabel = $articleType === 'definite' ? 'bestimmt' : 'unbestimmt';
+        return GeneratedForm::noun(
+            $number . '_' . $articleType . '_' . $case,
+            $caseLabel . ' · ' . $articleLabel,
+            $surface,
+            [
+                'case' => $case,
+                'number' => $number,
+                'gender' => $gender,
+                'articleType' => $articleType,
+                'article' => $articleType === 'definite' ? 'definite' : ($number === 'singular' ? 'indefinite' : 'none'),
+            ],
+            'de.noun.' . $number . '.' . $articleType . '.' . $case,
+            self::NOUN_SOURCE
+        );
     }
 
     private static function singularDefiniteArticle(string $gender, string $case): string
