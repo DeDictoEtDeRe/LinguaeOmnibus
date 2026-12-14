@@ -4,14 +4,23 @@ declare(strict_types=1);
 namespace LinguaeOmnibus\Language;
 
 use InvalidArgumentException;
+use PDO;
 
 final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider
 {
     private const VERB_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:German_verbs';
     private const NOUN_SOURCE = 'https://en.wikipedia.org/wiki/German_nouns';
 
-    public function __construct(private ?GermanVerbRepository $repository = null)
-    {
+    private ?GermanVerbRepository $repository = null;
+
+    private ?GermanNounRepository $nounRepository = null;
+
+    public function __construct(
+        ?GermanVerbRepository $repository = null,
+        ?GermanNounRepository $nounRepository = null,
+    ) {
+        $this->repository = $repository;
+        $this->nounRepository = $nounRepository;
     }
 
     public function conjugate(array $input): array
@@ -21,7 +30,7 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             throw new InvalidArgumentException('German verb lemmas must be a single word.');
         }
 
-        $requestedClass = MorphologyInput::choice($input, 'verbClass', ['database', 'weak-simple']);
+        $requestedClass = MorphologyInput::choice($input, 'verbClass', ['database', 'weak-simple', 'strong-simple']);
         $sourceInfo = null;
         $imperativePerfectSupported = false;
 
@@ -29,7 +38,7 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             $record = ($this->repository ?? GermanVerbRepository::connect())->findByLemma(strtolower($lemma));
             if ($record === null) {
                 throw new InvalidArgumentException(
-                    'No German verb record was found for this lemma; choose weak-simple only when that class is known.'
+                    'No German verb record was found for this lemma; choose weak-simple or strong-simple when that class is known.'
                 );
             }
             $paradigmClass = $record['paradigmClass'];
@@ -79,6 +88,53 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             $presentParticiple = $lemma . 'd';
             $paradigmClass = 'weak-simple';
             $principalStatus = 'generated';
+
+            $presentEndings = [
+                ['1sg', '1st person singular', 'first', 'singular', 'e'],
+                ['2sg', '2nd person singular', 'second', 'singular', $needsE ? 'est' : ($sibilant ? 't' : 'st')],
+                ['3sg', '3rd person singular', 'third', 'singular', $needsE ? 'et' : 't'],
+                ['1pl', '1st person plural', 'first', 'plural', 'en'],
+                ['2pl', '2nd person plural', 'second', 'plural', $needsE ? 'et' : 't'],
+                ['3pl', '3rd person plural', 'third', 'plural', 'en'],
+            ];
+            $pastEndings = [
+                ['1sg', '1st person singular', 'first', 'singular', ''],
+                ['2sg', '2nd person singular', 'second', 'singular', 'st'],
+                ['3sg', '3rd person singular', 'third', 'singular', ''],
+                ['1pl', '1st person plural', 'first', 'plural', 'n'],
+                ['2pl', '2nd person plural', 'second', 'plural', 't'],
+                ['3pl', '3rd person plural', 'third', 'plural', 'n'],
+            ];
+        }
+
+        if ($requestedClass === 'strong-simple') {
+            $lower = strtolower($lemma);
+            if (!str_ends_with($lower, 'en')) {
+                throw new InvalidArgumentException('The supported German strong-verb pattern requires an infinitive ending in -en.');
+            }
+            $stem = substr($lemma, 0, -2);
+            if ($stem === '') {
+                throw new InvalidArgumentException('The German verb stem cannot be empty.');
+            }
+
+            $auxiliary = MorphologyInput::choice($input, 'auxiliary', ['unknown', 'haben', 'sein']);
+            if ($auxiliary === 'unknown') {
+                throw new InvalidArgumentException('Choose haben or sein as the strong verb\'s perfect auxiliary.');
+            }
+
+            $preterite3sg    = MorphologyInput::requiredText($input, 'preterite3sg');
+            $pastParticiple  = MorphologyInput::requiredText($input, 'pastParticiple');
+            $konjunktivIi3sg = MorphologyInput::requiredText($input, 'konjunktivIi3sg');
+            $imperative      = MorphologyInput::requiredText($input, 'imperative2sg');
+
+            $needsE   = preg_match('/[dt]$/i', $stem) === 1;
+            $sibilant = preg_match('/(?:s|ss|s|x|z)$/iu', $stem) === 1;
+            $present3sg        = $stem . ($needsE ? 'et' : 't');
+            $base              = $lemma;
+            $presentParticiple = $lemma . 'd';
+            $paradigmClass     = 'strong-simple';
+            $principalStatus   = 'generated';
+            $pastStem          = $preterite3sg;
 
             $presentEndings = [
                 ['1sg', '1st person singular', 'first', 'singular', 'e'],
@@ -152,7 +208,7 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             $forms[] = $form;
         };
 
-        if ($requestedClass === 'weak-simple') {
+        if ($requestedClass === 'weak-simple' || $requestedClass === 'strong-simple') {
             foreach ($presentEndings as [$id, $label, $person, $number, $ending]) {
                 $forms[] = GeneratedForm::verb(
                     'present_' . $id,
@@ -256,12 +312,12 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             'Indikativ',
             'indikativ_praeteritum',
             'Präteritum',
-            'er ' . ($requestedClass === 'weak-simple' ? $pastStem : $preterite3sg),
+            'er ' . (($requestedClass === 'weak-simple' || $requestedClass === 'strong-simple') ? $pastStem : $preterite3sg),
             ['mood' => 'Indikativ', 'tense' => 'Präteritum', 'time' => 'Past', 'aspect' => 'Simple'] + $thirdPerson,
             'de.construction.indikativ.preterite',
             'mandatory',
             null,
-            ['er', $requestedClass === 'weak-simple' ? $pastStem : $preterite3sg]
+            ['er', ($requestedClass === 'weak-simple' || $requestedClass === 'strong-simple') ? $pastStem : $preterite3sg]
         );
         $addForm(
             'Indikativ',
@@ -508,6 +564,18 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
         ];
     }
 
+    /**
+     * Noun inflection with database cross-validation.
+     *
+     * When the lemma exists in german_noun_lexemes the user-supplied gender
+     * and pluralEnding are validated against the stored values.  A mismatch
+     * throws an InvalidArgumentException (HTTP 422).  When the lemma is not
+     * in the database the user-supplied values are accepted but the result
+     * carries a `validationNote` so the UI can flag the output as unverified.
+     *
+     * If the database is unavailable the endpoint still works: the user-supplied
+     * values are accepted and a validationNote is attached.
+     */
     public function inflect(array $input): array
     {
         $lemma = MorphologyInput::requiredText($input, 'lemma');
@@ -516,36 +584,203 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
         }
         $gender = MorphologyInput::choice($input, 'gender', ['masculine', 'feminine', 'neuter']);
         $pluralEnding = MorphologyInput::choice($input, 'pluralEnding', ['s', 'e', 'er', 'en', 'n', 'none']);
-        $plural = $lemma . ($pluralEnding === 'none' ? '' : $pluralEnding);
-        $patternEnding = $pluralEnding === 'none' ? 'zero' : '-' . $pluralEnding;
 
-        return [
+        // --- Cross-validate against the noun lexicon when available ---------
+        $dbRecord = null;
+        $lexiconUnavailable = false;
+        if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+            try {
+                $dbRecord = ($this->nounRepository ??= GermanNounRepository::connect())->findByLemma($lemma);
+            } catch (DataStoreUnavailable) {
+                $lexiconUnavailable = true;
+            }
+        }
+
+        $validationNote = null;
+
+        if ($lexiconUnavailable) {
+            $validationNote = 'The German noun lexicon is not available; the supplied gender and plural ending are accepted without verification.';
+        } elseif ($dbRecord !== null) {
+            if ($dbRecord['gender'] !== $gender) {
+                throw new InvalidArgumentException(
+                    "The lemma '{$lemma}' is recorded as {$dbRecord['gender']} in the lexicon, "
+                    . "not {$gender}. Correct the gender selection and resubmit."
+                );
+            }
+            if ($dbRecord['pluralEnding'] !== $pluralEnding) {
+                $lexiconEnding = $dbRecord['pluralEnding'] === 'none' ? 'no ending' : '-' . $dbRecord['pluralEnding'];
+                $userEnding = $pluralEnding === 'none' ? 'no ending' : '-' . $pluralEnding;
+                throw new InvalidArgumentException(
+                    "The lemma '{$lemma}' is recorded with plural ending '{$lexiconEnding}' "
+                    . "in the lexicon, not '{$userEnding}'. Correct the plural ending and resubmit."
+                );
+            }
+            // Umlaut note: the surface form is built from the base lemma;
+            // the umlaut is a phonetic detail the display layer should handle.
+            if ($dbRecord['umlaut']) {
+                $validationNote = 'Umlaut is expected in the plural form; the surface form shows the base spelling without umlaut marking.';
+            }
+        } else {
+            $validationNote = 'This lemma is not in the local lexicon; the supplied gender and plural ending are accepted without verification.';
+        }
+
+        // --- Build the forms -------------------------------------------------
+        $plural = $lemma . ($pluralEnding === 'none' ? '' : $pluralEnding);
+        $pluralDative = in_array($pluralEnding, ['e', 'er'], true)
+            ? $plural . 'n'
+            : $plural;
+        $singularGenitive = $gender === 'feminine'
+            ? $lemma
+            : $lemma . (preg_match('/(?:[aeiou]|er|el|en|chen|lein|ismus|us|um|ion|ung|heit|keit|schaft|tt|ik|ie|or|eur|ist)$/iu', $lemma) === 1 ? 's' : 'es');
+        $cases = [
+            'nominative' => 'Nominativ',
+            'genitive' => 'Genitiv',
+            'accusative' => 'Akkusativ',
+            'dative' => 'Dativ',
+        ];
+        $forms = [];
+        $lexiconBacked = $dbRecord !== null;
+
+        foreach (['singular', 'plural'] as $number) {
+            foreach ($cases as $case => $caseLabel) {
+                $definiteArticle = $number === 'singular'
+                    ? self::singularDefiniteArticle($gender, $case)
+                    : self::pluralDefiniteArticle($case);
+                $nounSurface = $number === 'singular'
+                    ? ($case === 'genitive' ? $singularGenitive : $lemma)
+                    : ($case === 'dative' ? $pluralDative : $plural);
+
+                $forms[] = self::nounForm(
+                    $number,
+                    $case,
+                    $caseLabel,
+                    'definite',
+                    $definiteArticle . ' ' . $nounSurface,
+                    $gender,
+                    $lexiconBacked
+                );
+
+                if ($number === 'singular') {
+                    $indefiniteArticle = self::singularIndefiniteArticle($gender, $case);
+                    $forms[] = self::nounForm(
+                        $number,
+                        $case,
+                        $caseLabel,
+                        'indefinite',
+                        $indefiniteArticle . ' ' . $nounSurface,
+                        $gender,
+                        $lexiconBacked
+                    );
+                } else {
+                    $forms[] = self::nounForm(
+                        $number,
+                        $case,
+                        $caseLabel,
+                        'indefinite',
+                        $nounSurface,
+                        $gender,
+                        $lexiconBacked
+                    );
+                }
+            }
+        }
+
+        // Attach source attribution when the lemma came from the database
+        if ($dbRecord !== null) {
+            $sourceBlock = $dbRecord['source'];
+            foreach ($forms as &$form) {
+                $form['sourceTitle'] = $sourceBlock['title'];
+                $form['sourceLicense'] = $sourceBlock['license'];
+                $form['sourceLicenseUrl'] = $sourceBlock['licenseUrl'];
+                $form['sourceAttribution'] = $sourceBlock['attribution'];
+            }
+            unset($form);
+        }
+
+        $result = [
             'language' => 'de',
             'partOfSpeech' => 'noun',
             'lemma' => $lemma,
-            'generatorVersion' => 'de-noun-limited-1',
+            'generatorVersion' => 'de-noun-3',
             'declension' => [
-                'pattern' => 'nominative plural ending ' . $patternEnding,
-                'note' => 'This limited paradigm returns nominative singular and plural only. The plural ending must be supplied; umlaut alternations and case inflection are not inferred.',
+                'pattern' => 'four-case singular and plural declension',
+                'note' => 'This limited pattern returns Nominativ, Genitiv, Akkusativ, and Dativ for singular and plural. '
+                    . ($dbRecord !== null
+                        ? 'Gender and plural ending cross-validated against the local lexicon.'
+                        : 'Gender and the plural ending are user-supplied; the lemma is not in the local lexicon.'),
             ],
-            'forms' => [
-                GeneratedForm::noun(
-                    'singular_nominative',
-                    'Nominative singular',
-                    $lemma,
-                    ['case' => 'nominative', 'number' => 'singular', 'gender' => $gender],
-                    'de.noun.nominative.singular',
-                    self::NOUN_SOURCE
-                ),
-                GeneratedForm::noun(
-                    'plural_nominative',
-                    'Nominative plural',
-                    $plural,
-                    ['case' => 'nominative', 'number' => 'plural', 'gender' => $gender],
-                    'de.noun.nominative.plural.' . $pluralEnding,
-                    self::NOUN_SOURCE
-                ),
-            ],
+            'forms' => $forms,
         ];
+
+        if ($validationNote !== null) {
+            $result['validationNote'] = $validationNote;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function nounForm(
+        string $number,
+        string $case,
+        string $caseLabel,
+        string $articleType,
+        string $surface,
+        string $gender,
+        bool $lexiconBacked = false
+    ): array {
+        $articleLabel = $articleType === 'definite' ? 'bestimmt' : 'unbestimmt';
+        $form = GeneratedForm::noun(
+            $number . '_' . $articleType . '_' . $case,
+            $caseLabel . ' ' . $articleLabel,
+            $surface,
+            [
+                'case' => $case,
+                'number' => $number,
+                'gender' => $gender,
+                'articleType' => $articleType,
+                'article' => $articleType === 'definite' ? 'definite' : ($number === 'singular' ? 'indefinite' : 'none'),
+            ],
+            'de.noun.' . $number . '.' . $articleType . '.' . $case,
+            self::NOUN_SOURCE
+        );
+        if ($lexiconBacked) {
+            $form['status'] = 'attested';
+        }
+        return $form;
+    }
+
+    private static function singularDefiniteArticle(string $gender, string $case): string
+    {
+        $articles = [
+            'masculine' => ['nominative' => 'der', 'genitive' => 'des', 'accusative' => 'den', 'dative' => 'dem'],
+            'feminine' => ['nominative' => 'die', 'genitive' => 'der', 'accusative' => 'die', 'dative' => 'der'],
+            'neuter' => ['nominative' => 'das', 'genitive' => 'des', 'accusative' => 'das', 'dative' => 'dem'],
+        ];
+
+        return $articles[$gender][$case];
+    }
+
+    private static function singularIndefiniteArticle(string $gender, string $case): string
+    {
+        $articles = [
+            'masculine' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'einen', 'dative' => 'einem'],
+            'feminine' => ['nominative' => 'eine', 'genitive' => 'einer', 'accusative' => 'eine', 'dative' => 'einer'],
+            'neuter' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'ein', 'dative' => 'einem'],
+        ];
+
+        return $articles[$gender][$case];
+    }
+
+    private static function pluralDefiniteArticle(string $case): string
+    {
+        return [
+            'nominative' => 'die',
+            'genitive' => 'der',
+            'accusative' => 'die',
+            'dative' => 'den',
+        ][$case];
     }
 }

@@ -49,7 +49,13 @@ if ($LASTEXITCODE -eq 0) {
     $ComposePrefix = @("docker-compose")
 }
 
-& $DockerExe info *> $null
+$PreviousErrorActionPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = "Continue"
+    & $DockerExe info 2>$null | Out-Null
+} finally {
+    $ErrorActionPreference = $PreviousErrorActionPreference
+}
 if ($LASTEXITCODE -ne 0) {
     $DockerDesktopExe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
     if (-not (Test-Path -LiteralPath $DockerDesktopExe)) {
@@ -61,7 +67,13 @@ if ($LASTEXITCODE -ne 0) {
     Start-Process -FilePath $DockerDesktopExe
     $Deadline = (Get-Date).AddSeconds(120)
     while ((Get-Date) -lt $Deadline) {
-        & $DockerExe info *> $null
+        $PreviousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = "Continue"
+            & $DockerExe info 2>$null | Out-Null
+        } finally {
+            $ErrorActionPreference = $PreviousErrorActionPreference
+        }
         if ($LASTEXITCODE -eq 0) {
             break
         }

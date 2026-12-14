@@ -134,6 +134,9 @@ const App = () => {
   return (
     <main className="page-shell">
       <header className="masthead">
+        <div className="masthead-emblem" aria-hidden="true">
+          <img src="/emblem-domitus-orbis.jpg" alt="" width="72" height="72" />
+        </div>
         <p className="eyebrow">
           LinguaeOmnibus · {selectedLanguage?.name ?? "Language reference"}
         </p>
@@ -402,6 +405,10 @@ const VerbResults = ({ result }: { result: VerbResult }) => {
 };
 
 const NounResults = ({ result }: { result: NounResult }) => {
+  if (result.language === "de") {
+    return <GermanNounResults result={result} />;
+  }
+
   return (
     <section className="results" aria-labelledby="noun-results-title">
       <div className="results-heading">
@@ -412,6 +419,9 @@ const NounResults = ({ result }: { result: NounResult }) => {
         </div>
       </div>
       <p className="field-note">{result.declension.note}</p>
+      {result.validationNote && (
+        <p className="validation-note" role="note">{result.validationNote}</p>
+      )}
       <ul className="noun-forms">
         {result.forms.map((form) => (
           <li key={form.id}>
@@ -424,6 +434,73 @@ const NounResults = ({ result }: { result: NounResult }) => {
         ))}
       </ul>
     </section>
+  );
+};
+
+const germanCases = [
+  { id: "nominative", label: "Nominativ" },
+  { id: "genitive", label: "Genitiv" },
+  { id: "accusative", label: "Akkusativ" },
+  { id: "dative", label: "Dativ" },
+] as const;
+
+const GermanNounResults = ({ result }: { result: NounResult }) => {
+  return (
+    <section className="results" aria-labelledby="noun-results-title">
+      <div className="results-heading">
+        <div>
+          <p className="eyebrow">{result.language} noun · {result.declension.pattern}</p>
+          <h2 id="noun-results-title">{result.lemma}</h2>
+          <EnglishMeanings meanings={result.englishMeanings ?? []} />
+        </div>
+      </div>
+      <p className="field-note">{result.declension.note}</p>
+      {result.validationNote && (
+        <p className="validation-note" role="note">{result.validationNote}</p>
+      )}
+      {result.forms[0]?.source && (
+        <p className="source-attribution">
+          Source: <a href={result.forms[0].source} target="_blank" rel="noreferrer">German noun rules</a>
+        </p>
+      )}
+      <div className="noun-declension">
+        <GermanNounTable result={result} number="singular" />
+        <GermanNounTable result={result} number="plural" />
+      </div>
+    </section>
+  );
+};
+
+const GermanNounTable = ({ result, number }: { result: NounResult; number: "singular" | "plural" }) => {
+  const formFor = (caseName: string, articleType: "definite" | "indefinite") =>
+    result.forms.find((form) =>
+      form.features.number === number
+      && form.features.case === caseName
+      && form.features.articleType === articleType
+    );
+
+  return (
+    <div className="table-scroll">
+      <table>
+        <caption>{number === "singular" ? "Singular" : "Plural"}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fall</th>
+            <th scope="col">Bestimmt</th>
+            <th scope="col">{number === "plural" ? "Unbestimmt / ohne Artikel" : "Unbestimmt"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {germanCases.map((caseInfo) => (
+            <tr key={caseInfo.id}>
+              <th scope="row">{caseInfo.label}</th>
+              <td lang="de">{formFor(caseInfo.id, "definite")?.surface ?? "—"}</td>
+              <td lang="de">{formFor(caseInfo.id, "indefinite")?.surface ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 };
 

@@ -193,8 +193,9 @@ final class LanguageRegistry
                             'type' => 'select',
                             'required' => true,
                             'options' => [
-                                ['value' => 'database', 'label' => 'Look up local lexicon (gehen)'],
+                                ['value' => 'database', 'label' => 'Look up local lexicon (gehen, essen, finden, sprechen …)'],
                                 ['value' => 'weak-simple', 'label' => 'Generate simple weak verb'],
+                                ['value' => 'strong-simple', 'label' => 'Generate strong verb (supply principal parts)'],
                             ],
                         ],
                         [
@@ -202,18 +203,46 @@ final class LanguageRegistry
                             'label' => 'Perfect auxiliary',
                             'type' => 'select',
                             'required' => true,
-                            'description' => 'Used for generated weak verbs; database entries provide their own auxiliary.',
+                            'description' => 'Used for generated weak/strong verbs; database entries provide their own auxiliary.',
                             'options' => [
                                 ['value' => 'unknown', 'label' => 'Select auxiliary'],
                                 ['value' => 'haben', 'label' => 'haben'],
                                 ['value' => 'sein', 'label' => 'sein'],
                             ],
                         ],
+                        [
+                            'name' => 'preterite3sg',
+                            'label' => 'Preterite 3rd person singular',
+                            'type' => 'text',
+                            'required' => false,
+                            'description' => 'Required for strong-simple. Example: fand (finden), sprach (sprechen).',
+                        ],
+                        [
+                            'name' => 'pastParticiple',
+                            'label' => 'Past participle',
+                            'type' => 'text',
+                            'required' => false,
+                            'description' => 'Required for strong-simple. Example: gefunden (finden), gesprochen (sprechen).',
+                        ],
+                        [
+                            'name' => 'konjunktivIi3sg',
+                            'label' => 'Konjunktiv II 3rd person singular',
+                            'type' => 'text',
+                            'required' => false,
+                            'description' => 'Required for strong-simple. Example: fände (finden), spräche (sprechen).',
+                        ],
+                        [
+                            'name' => 'imperative2sg',
+                            'label' => 'Imperative 2nd person singular',
+                            'type' => 'text',
+                            'required' => false,
+                            'description' => 'Required for strong-simple. Example: finde (finden), sprich (sprechen).',
+                        ],
                     ],
                 ],
                 'nouns' => [
                     'coverage' => 'limited',
-                    'description' => 'Nominative singular and plural only. Specify gender and plural ending; umlaut and case forms are not inferred.',
+                    'description' => 'Shows Nominativ, Genitiv, Akkusativ, and Dativ in singular and plural, with bestimmt and unbestimmt forms. Supply lexical gender and the plural ending; umlaut and irregular alternations are not inferred.',
                     'fields' => [
                         [
                             'name' => 'gender',

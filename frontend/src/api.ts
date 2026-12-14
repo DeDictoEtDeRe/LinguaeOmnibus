@@ -104,7 +104,7 @@ const isVerbResult = (value: unknown): value is VerbResult =>
   && value.partOfSpeech === "verb"
   && typeof value.lemma === "string"
   && typeof value.paradigmClass === "string"
-  && (value.verbClass === undefined || ["godan", "ichidan", "suru", "kuru"].includes(String(value.verbClass)))
+  && (value.verbClass === undefined || ["godan", "ichidan", "suru", "kuru", "database", "weak-simple", "strong-simple"].includes(String(value.verbClass)))
   && (value.transitivity === undefined || ["transitive", "intransitive", "both", "unknown"].includes(String(value.transitivity)))
   && typeof value.generatorVersion === "string"
   && (value.bases === undefined || (Array.isArray(value.bases) && value.bases.every(isVerbBase)))

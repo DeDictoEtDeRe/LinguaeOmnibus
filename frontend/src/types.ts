@@ -1,4 +1,4 @@
-export type VerbClass = "godan" | "ichidan" | "suru" | "kuru";
+export type VerbClass = "godan" | "ichidan" | "suru" | "kuru" | "database" | "weak-simple" | "strong-simple";
 
 export type MorphologyStatus = "available" | "planned";
 export type InputControl = "select" | "checkboxes" | "text";
@@ -113,6 +113,7 @@ export interface NounResult {
   };
   forms: NounForm[];
   englishMeanings?: LexemeMeaning[];
+  validationNote?: string;
 }
 
 export interface ApiError {
