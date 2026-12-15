@@ -8,10 +8,18 @@ use LinguaeOmnibus\Language\EnglishMorphologyProvider;
 use LinguaeOmnibus\Language\EnglishVerbRepository;
 use LinguaeOmnibus\Language\FrenchMorphologyProvider;
 use LinguaeOmnibus\Language\GermanMorphologyProvider;
+use LinguaeOmnibus\Language\GermanNounRepository;
 use LinguaeOmnibus\Language\GermanVerbRepository;
 use LinguaeOmnibus\Language\LanguageRegistry;
 use LinguaeOmnibus\Language\LexemeMeaningRepository;
 use LinguaeOmnibus\Language\LatinMorphologyProvider;
+use LinguaeOmnibus\Language\JapaneseMorphologyProvider;
+use LinguaeOmnibus\Language\ConjunctionMorphologyProvider;
+use LinguaeOmnibus\Language\PrepositionMorphologyProvider;
+use LinguaeOmnibus\Language\AdverbMorphologyProvider;
+use LinguaeOmnibus\Language\PronounMorphologyProvider;
+use LinguaeOmnibus\Language\DeterminerMorphologyProvider;
+use LinguaeOmnibus\Language\NumeralMorphologyProvider;
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -338,7 +346,8 @@ try {
     $assertions++;
 }
 
-$german = new GermanMorphologyProvider($germanRepository);
+$germanNounRepository = new GermanNounRepository($database);
+$german = new GermanMorphologyProvider($germanRepository, $germanNounRepository);
 $assertSame('machst', $form($german->conjugate([
     'lemma' => 'machen',
     'verbClass' => 'weak-simple',
@@ -489,5 +498,120 @@ try {
 } catch (InvalidArgumentException) {
     $assertions++;
 }
+
+$germanAdjective = $german->inflectAdjective([
+    'lemma' => 'alt',
+    'articleType' => 'strong',
+]);
+$assertSame('alter', $form($germanAdjective, 'adj_strong_sg_masculine_nominative')['surface'], 'German strong adjective masculine nominative singular');
+$assertSame('altes', $form($germanAdjective, 'adj_strong_sg_neuter_nominative')['surface'], 'German strong adjective neuter nominative singular');
+$germanAdjWeak = $german->inflectAdjective([
+    'lemma' => 'alt',
+    'articleType' => 'weak',
+]);
+$assertSame('alt', $form($germanAdjWeak, 'adj_weak_sg_neuter_nominative')['surface'], 'German weak adjective neuter nominative singular has no ending after definite article');
+$assertSame('alt', $form($germanAdjWeak, 'adj_weak_sg_masculine_nominative')['surface'], 'German weak adjective masculine nominative singular has no ending after definite article');
+$assertSame('alten', $form($germanAdjWeak, 'adj_weak_sg_masculine_genitive')['surface'], 'German weak adjective masculine genitive singular ends in -en');
+
+$germanAdjectiveMixed = $german->inflectAdjective([
+    'lemma' => 'gut',
+    'articleType' => 'mixed',
+]);
+$assertSame('besser', $form($germanAdjectiveMixed, 'comparative')['surface'], 'German comparative for gut');
+$assertSame('am besten', $form($germanAdjectiveMixed, 'superlative')['surface'], 'German superlative for gut');
+$enAdj = $english->inflectAdjective(['lemma' => 'good']);
+$assertSame('better', $form($enAdj, 'comparative')['surface'], 'English comparative for good');
+$assertSame('best', $form($enAdj, 'superlative')['surface'], 'English superlative for good');
+$enAdjBad = $english->inflectAdjective(['lemma' => 'bad']);
+$assertSame('worse', $form($enAdjBad, 'comparative')['surface'], 'English comparative for bad');
+$assertSame('worst', $form($enAdjBad, 'superlative')['surface'], 'English superlative for bad');
+$enAdjY = $english->inflectAdjective(['lemma' => 'happy']);
+$assertSame('happier', $form($enAdjY, 'comparative')['surface'], 'English y-stem comparative');
+$assertSame('happiest', $form($enAdjY, 'superlative')['surface'], 'English y-stem superlative');
+$laAdj = $latin->inflectAdjective(['lemma' => 'bonus', 'adjectiveDeclension' => 'first_second']);
+$assertSame('bonae', $form($laAdj, 'adj_first_second_singular_feminine_genitive')['surface'], 'Latin first_second feminine genitive singular');
+$frAdj = $french->inflectAdjective(['lemma' => 'grand', 'adjectiveGender' => 'masculine']);
+$assertSame('grande', $form($frAdj, 'feminine_sing')['surface'], 'French feminine singular from masculine stem');
+$assertSame('grands', $form($frAdj, 'masculine_plur')['surface'], 'French masculine plural');
+$jaProvider = new \LinguaeOmnibus\Language\JapaneseMorphologyProvider();
+$jaAdj = $jaProvider->inflectAdjective(['lemma' => '大きい', 'adjectiveClass' => 'i-adjective']);
+$assertSame('大きいです', $form($jaAdj, 'polite')['surface'], 'Japanese i-adjective polite form');
+
+// ─── Conjunctions ───
+$deConj = $german->inflectConjunction(['lemma' => 'weil', 'conjunctionType' => 'subordinating']);
+$assertSame('weil', $form($deConj, 'base')['surface'], 'German subordinating conjunction weil');
+$enConj = $english->inflectConjunction(['lemma' => 'because', 'conjunctionType' => 'subordinating']);
+$assertSame('because', $form($enConj, 'base')['surface'], 'English subordinating conjunction because');
+$laConj = $latin->inflectConjunction(['lemma' => 'et', 'conjunctionType' => 'coordinating']);
+$assertSame('et', $form($laConj, 'base')['surface'], 'Latin coordinating conjunction et');
+$frConj = $french->inflectConjunction(['lemma' => 'mais', 'conjunctionType' => 'coordinating']);
+$assertSame('mais', $form($frConj, 'base')['surface'], 'French coordinating conjunction mais');
+$jaConj = $jaProvider->inflectConjunction(['lemma' => 'と', 'conjunctionType' => 'coordinating']);
+$assertSame('と', $form($jaConj, 'base')['surface'], 'Japanese coordinating conjunction と');
+
+// ─── Prepositions ───
+$dePrep = $german->inflectPreposition(['lemma' => 'mit', 'governsCase' => 'dative']);
+$assertSame('mit', $form($dePrep, 'base')['surface'], 'German dative-governing preposition mit');
+$enPrep = $english->inflectPreposition(['lemma' => 'in', 'prepositionType' => 'simple']);
+$assertSame('in', $form($enPrep, 'base')['surface'], 'English simple preposition in');
+$laPrep = $latin->inflectPreposition(['lemma' => 'de', 'governsCase' => 'ablative']);
+$assertSame('de', $form($laPrep, 'base')['surface'], 'Latin ablative-governing preposition de');
+$frPrep = $french->inflectPreposition(['lemma' => 'dans', 'prepositionType' => 'simple']);
+$assertSame('dans', $form($frPrep, 'base')['surface'], 'French simple preposition dans');
+$jaPrep = $jaProvider->inflectPreposition(['lemma' => 'は', 'particleType' => 'topic']);
+$assertSame('は', $form($jaPrep, 'prt_topic')['surface'], 'Japanese topic particle は');
+
+// ─── Adverbs ───
+$deAdv = $german->inflectAdverb(['lemma' => 'schnell', 'adverbType' => 'manner']);
+$assertSame('schnell', $form($deAdv, 'base')['surface'], 'German adverb schnell');
+$assertSame('schneller', $form($deAdv, 'comparative')['surface'], 'German adverb comparative schneller');
+$assertSame('am schnellsten', $form($deAdv, 'superlative')['surface'], 'German adverb superlative am schnellsten');
+$enAdv = $english->inflectAdverb(['lemma' => 'quickly', 'adverbType' => 'manner']);
+$assertSame('quickly', $form($enAdv, 'base')['surface'], 'English adverb quickly');
+$laAdv = $latin->inflectAdverb(['lemma' => 'celeriter', 'adverbType' => 'manner']);
+$assertSame('celeriter', $form($laAdv, 'base')['surface'], 'Latin adverb celeriter');
+$frAdv = $french->inflectAdverb(['lemma' => 'vite', 'adverbType' => 'manner']);
+$assertSame('vite', $form($frAdv, 'base')['surface'], 'French adverb vite');
+$jaAdv = $jaProvider->inflectAdverb(['lemma' => '速く', 'adverbType' => 'manner']);
+$assertSame('速く', $form($jaAdv, 'base')['surface'], 'Japanese adverb 速く');
+
+// ─── Pronouns ───
+$dePron = $german->inflectPronoun(['person' => 'first', 'gender' => 'masculine', 'pronounType' => 'personal']);
+$assertSame('ich', $form($dePron, 'personal_nominative')['surface'], 'German first-person masculine nominative ich');
+$assertSame('mich', $form($dePron, 'personal_accusative')['surface'], 'German first-person masculine accusative mich');
+$enPron = $english->inflectPronoun(['person' => 'first', 'number' => 'plural', 'pronounType' => 'possessive']);
+$assertSame('our / ours', $form($enPron, 'prn_possessive_first_plural')['surface'], 'English first-person plural possessive');
+$laPron = $latin->inflectPronoun(['person' => 'first', 'pronounType' => 'personal']);
+$assertSame('ego', $form($laPron, 'prn_personal_first_nominative')['surface'], 'Latin first-person nominative ego');
+$frPron = $french->inflectPronoun(['person' => 'first', 'number' => 'singular', 'pronounType' => 'subject']);
+$assertSame('je', $form($frPron, 'prn_subject_first_singular')['surface'], 'French first-person singular subject je');
+$jaPron = $jaProvider->inflectPronoun(['person' => 'first', 'number' => 'singular', 'pronounType' => 'subject']);
+$assertSame('私 / わたし', $form($jaPron, 'prn_subject_first_singular')['surface'], 'Japanese first-person singular subject');
+
+// ─── Determiners ───
+$deDet = $german->inflectDeterminer(['determinerType' => 'definite', 'gender' => 'masculine', 'number' => 'singular', 'case' => 'nominative']);
+$assertSame('der', $form($deDet, 'det_definite_singular_nominative')['surface'], 'German definite masculine nominative der');
+$deDetGen = $german->inflectDeterminer(['determinerType' => 'definite', 'gender' => 'feminine', 'number' => 'singular', 'case' => 'genitive']);
+$assertSame('der', $form($deDetGen, 'det_definite_singular_genitive')['surface'], 'German definite feminine genitive der');
+$enDet = $english->inflectDeterminer(['determinerType' => 'definite', 'number' => 'singular']);
+$assertSame('the', $form($enDet, 'det_definite_singular')['surface'], 'English definite singular the');
+$laDet = $latin->inflectDeterminer(['determinerType' => 'demonstrative', 'number' => 'singular', 'gender' => 'masculine']);
+$assertSame('hic / ille / ipse', $form($laDet, 'det_demonstrative_singular_masculine')['surface'], 'Latin demonstrative masculine singular');
+$frDet = $french->inflectDeterminer(['determinerType' => 'definite', 'gender' => 'feminine', 'number' => 'singular']);
+$assertSame('la', $form($frDet, 'det_definite_feminine_singular')['surface'], 'French definite feminine singular la');
+$jaDet = $jaProvider->inflectDeterminer(['determinerType' => 'demonstrative', 'number' => 'singular']);
+$assertSame('これ / 那れ / あれ / これら', $form($jaDet, 'det_demonstrative_singular')['surface'], 'Japanese demonstrative singular');
+
+// ─── Numerals ───
+$deNum = $german->inflectNumeral(['value' => '1', 'numeralType' => 'ordinal']);
+$assertSame('erster', $form($deNum, 'num_ordinal_1')['surface'], 'German ordinal 1 erster');
+$enNum = $english->inflectNumeral(['value' => '3', 'numeralType' => 'cardinal']);
+$assertSame('three', $form($enNum, 'num_cardinal_3')['surface'], 'English cardinal 3 three');
+$laNum = $latin->inflectNumeral(['value' => '2', 'numeralType' => 'ordinal']);
+$assertSame('secundus', $form($laNum, 'num_ordinal_2')['surface'], 'Latin ordinal 2 secundus');
+$frNum = $french->inflectNumeral(['value' => '1', 'numeralType' => 'ordinal']);
+$assertSame('premier', $form($frNum, 'num_ordinal_1')['surface'], 'French ordinal 1 premier');
+$jaNum = $jaProvider->inflectNumeral(['value' => '1', 'numeralType' => 'cardinal']);
+$assertSame('一', $form($jaNum, 'num_cardinal_1')['surface'], 'Japanese cardinal 1 一');
 
 fwrite(STDOUT, 'OK (' . $assertions . " assertions)\n");

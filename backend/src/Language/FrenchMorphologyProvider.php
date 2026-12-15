@@ -5,7 +5,7 @@ namespace LinguaeOmnibus\Language;
 
 use InvalidArgumentException;
 
-final class FrenchMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider
+final class FrenchMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider, AdjectiveMorphologyProvider, ConjunctionMorphologyProvider, PrepositionMorphologyProvider, AdverbMorphologyProvider, PronounMorphologyProvider, DeterminerMorphologyProvider, NumeralMorphologyProvider
 {
     private const ER_VERB_SOURCE = 'https://www.lawlessfrench.com/verb-conjugations/regular-er-verbs/';
     private const IR_VERB_SOURCE = 'https://www.lawlessfrench.com/verb-conjugations/regular-ir-verbs/';
@@ -401,5 +401,131 @@ final class FrenchMorphologyProvider implements VerbMorphologyProvider, NounMorp
                 ),
             ],
         ];
+    }
+
+
+
+
+    /**
+     * French adjective agreement (masculine/feminine, singular/plural)
+     * and comparative/superlative.
+     */
+    public function inflectAdjective(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $baseGender = MorphologyInput::choice($input, 'adjectiveGender', ['masculine', 'feminine']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:French_adjectives';
+
+        // Feminine: add -e if masculine doesn't already end in -e
+        $masculine = $baseGender === 'masculine' ? $lemma : (str_ends_with($lemma, 'e') ? substr($lemma, 0, -1) : $lemma);
+        $feminine  = $baseGender === 'masculine'
+            ? (str_ends_with($masculine, 'e') ? $masculine : $masculine . 'e')
+            : $lemma;
+
+        $masculinePlural = $masculine . 's';
+        $femininePlural  = $feminine . 's';
+
+        $comparative = 'plus ' . $lemma;
+        $superlative = 'le plus ' . $lemma;
+
+        $forms = [
+            ['id' => 'masculine_sing', 'label' => 'Masculin singulier', 'surface' => $masculine, 'features' => ['gender' => 'masculine', 'number' => 'singular'], 'status' => 'generated', 'ruleId' => 'fr.adj.masc.sing', 'source' => $source],
+            ['id' => 'feminine_sing',  'label' => 'Féminin singulier',  'surface' => $feminine,  'features' => ['gender' => 'feminine',  'number' => 'singular'], 'status' => 'generated', 'ruleId' => 'fr.adj.fem.sing',  'source' => $source],
+            ['id' => 'masculine_plur', 'label' => 'Masculin pluriel',  'surface' => $masculinePlural, 'features' => ['gender' => 'masculine', 'number' => 'plural'], 'status' => 'generated', 'ruleId' => 'fr.adj.masc.plur', 'source' => $source],
+            ['id' => 'feminine_plur',  'label' => 'Féminin pluriel',   'surface' => $femininePlural,  'features' => ['gender' => 'feminine',  'number' => 'plural'], 'status' => 'generated', 'ruleId' => 'fr.adj.fem.plur',  'source' => $source],
+            ['id' => 'comparative',    'label' => 'Comparatif',        'surface' => $comparative,     'features' => ['degree' => 'comparative'], 'status' => 'generated', 'ruleId' => 'fr.adj.comparative', 'source' => $source],
+            ['id' => 'superlative',    'label' => 'Superlatif',        'surface' => $superlative,     'features' => ['degree' => 'superlative'], 'status' => 'generated', 'ruleId' => 'fr.adj.superlative', 'source' => $source],
+        ];
+
+        return [
+            'language' => 'fr',
+            'partOfSpeech' => 'adjective',
+            'lemma' => $lemma,
+            'paradigmClass' => 'fr-agreement',
+            'generatorVersion' => 'fr-adj-1',
+            'forms' => $forms,
+        ];
+    }
+
+
+    public function inflectConjunction(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'conjunctionType', ['coordinating', 'subordinating', 'connecting']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_conjunctions';
+        $coordinating = ['et','ou','mais','donc','or','ni','car'];
+        $subordinating = ['que','pour que','bien que','quoique','lorsque','quand','puisque','comme','si','tandis que','malgré'];
+        $connecting = ['en effet','en effet','donc','ainsi','ainsi','cependant','toutefois','enfin','d\'ailleurs'];
+        $valid = match($type) { 'coordinating'=>$coordinating, 'subordinating'=>$subordinating, default=>$connecting };
+        if (!in_array($lemma, $valid, true)) throw new \InvalidArgumentException("The conjunction '{$lemma}' is not in the supported {$type} list.");
+        $forms = [['id'=>'base','label'=>'Base form','surface'=>$lemma,'features'=>['type'=>$type],'status'=>'attested','ruleId'=>'fr.conj.' . $type,'source'=>$source]];
+        return ['language'=>'fr','partOfSpeech'=>'conjunction','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'fr-conj-1','forms'=>$forms];
+    }
+
+    public function inflectPreposition(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'prepositionType', ['simple','compound','locative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_prepositions';
+        $forms = [['id'=>'base','label'=>'Preposition','surface'=>$lemma,'features'=>['type'=>$type],'status'=>'attested','ruleId'=>'fr.prep.' . $type,'source'=>$source]];
+        return ['language'=>'fr','partOfSpeech'=>'preposition','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'fr-prep-1','forms'=>$forms,'notes'=>['French compound prepositions (e.g. « à cause de », « en raison de ») are fixed expressions. Locative prepositions (dans, sur, sous, devant, derrière) take articles.']];
+    }
+
+    public function inflectAdverb(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'adverbType', ['manner','degree','time','place','frequency','manner','negative','interrogative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_adverbs';
+        $forms = [
+            ['id'=>'base','label'=>'Adverbe','surface'=>$lemma,'features'=>['role'=>'adverb','type'=>$type],'status'=>'attested','ruleId'=>'fr.adv.base','source'=>$source],
+        ];
+        return ['language'=>'fr','partOfSpeech'=>'adverb','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'fr-adv-1','forms'=>$forms];
+    }
+
+    public function inflectPronoun(array $input): array
+    {
+        $person = MorphologyInput::choice($input, 'person', ['first','second','third']);
+        $number = MorphologyInput::choice($input, 'number', ['singular','plural']);
+        $type = MorphologyInput::choice($input, 'pronounType', ['subject','object','possessive','demonstrative','relative','interrogative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_pronouns';
+        $subject = ['first'=>['singular'=>'je','plural'=>'nous'],'second'=>['singular'=>'tu','plural'=>'vous'],'third'=>['singular'=>'il / elle','plural'=>'ils / elles']];
+        $object = ['first'=>['singular'=>'me','plural'=>'nous'],'second'=>['singular'=>'te','plural'=>'vous'],'third'=>['singular'=>'le / la','plural'=>'les']];
+        $possessive = ['first'=>['singular'=>'mon / ma / mes','plural'=>'notre / nos'],'second'=>['singular'=>'ton / ta / tes','plural'=>'votre / vos'],'third'=>['singular'=>'son / sa / ses','plural'=>'leur / leurs']];
+        $demonstrative = ['masculine_sing'=>'ce / cet','masculine_plur'=>'ces','feminine_sing'=>'cette','feminine_plur'=>'ces'];
+        $surface = match($type) { 'subject'=>$subject[$person][$number], 'object'=>$object[$person][$number], 'possessive'=>$possessive[$person][$number], 'demonstrative'=>'ce / cet / cette / ces', 'relative'=>'qui / que / dont / lequel', default=>'—' };
+        $forms = [['id'=>'prn_' . $type . '_' . $person . '_' . $number,'label'=>ucfirst($type) . ' ' . $person . ' ' . $number,'surface'=>$surface,'features'=>['person'=>$person,'number'=>$number,'type'=>$type],'status'=>'attested','ruleId'=>'fr.pron.' . $type,'source'=>$source]];
+        return ['language'=>'fr','partOfSpeech'=>'pronoun','lemma'=>$person . ' ' . $number . ' ' . $type,'paradigmClass'=>$type,'generatorVersion'=>'fr-pron-1','forms'=>$forms];
+    }
+
+    public function inflectDeterminer(array $input): array
+    {
+        $type = MorphologyInput::choice($input, 'determinerType', ['definite','indefinite','partitive','demonstrative','possessive','indefinite-article','definite-article']);
+        $gender = MorphologyInput::choice($input, 'gender', ['masculine','feminine']);
+        $number = MorphologyInput::choice($input, 'number', ['singular','plural']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_determiners';
+        $definite = ['masculine'=>['singular'=>'le','plural'=>'les'],'feminine'=>['singular'=>'la','plural'=>'les']];
+        $indefinite = ['masculine'=>['singular'=>'un','plural'=>'des'],'feminine'=>['singular'=>'une','plural'=>'des']];
+        $partitive = ['masculine'=>['singular'=>'du','plural'=>'des'],'feminine'=>['singular'=>'de la','plural'=>'des']];
+        $demonstrative = ['masculine'=>['singular'=>'ce / cet','plural'=>'ces'],'feminine'=>['singular'=>'cette','plural'=>'ces']];
+        $possessive = ['masculine'=>['singular'=>'mon / ton / son','plural'=>'mes / tes / ses'],'feminine'=>['singular'=>'ma / ta / sa','plural'=>'mes / tes / ses']];
+        $table = match($type) {'definite'=>$definite, 'indefinite'=>$indefinite, 'partitive'=>$partitive, 'demonstrative'=>$demonstrative, 'possessive'=>$possessive, 'indefinite-article'=>$indefinite, default=>$definite};
+        $surface = $table[$gender][$number];
+        $forms = [['id'=>'det_' . $type . '_' . $gender . '_' . $number,'label'=>ucfirst($type) . ' ' . $gender . ' ' . $number,'surface'=>$surface,'features'=>['type'=>$type,'gender'=>$gender,'number'=>$number],'status'=>'attested','ruleId'=>'fr.det.' . $type,'source'=>$source]];
+        return ['language'=>'fr','partOfSpeech'=>'determiner','lemma'=>$type,'paradigmClass'=>$type,'generatorVersion'=>'fr-det-1','forms'=>$forms];
+    }
+
+    public function inflectNumeral(array $input): array
+    {
+        $value = (int) MorphologyInput::requiredText($input, 'value');
+        $type = MorphologyInput::choice($input, 'numeralType', ['cardinal','ordinal']);
+        $source = 'https://en.wiktionary.org/wiki/Category:French_numerals';
+        $cardinals = ['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf','vingt'];
+        $ordinals = ['premier','deuxième','troisième','quatrième','cinquième','sixième','septième','huitième','neuvième','dixième'];
+        $list = $type === 'cardinal' ? $cardinals : $ordinals;
+        // Ordinals are 1-based (1→premier, 2→deuxième…); cardinals are 0-based.
+        $index = $type === 'ordinal' ? $value - 1 : $value;
+        $surface = $index >= 0 && $index < count($list) ? $list[$index] : (string)$value;
+        $forms = [['id'=>'num_' . $type . '_' . $value,'label'=>ucfirst($type) . ' ' . $value,'surface'=>$surface,'features'=>['value'=>$value,'type'=>$type],'status'=>'attested','ruleId'=>'fr.num.' . $type,'source'=>$source]];
+        return ['language'=>'fr','partOfSpeech'=>'numeral','lemma'=>(string)$value,'paradigmClass'=>$type,'generatorVersion'=>'fr-num-1','forms'=>$forms];
     }
 }

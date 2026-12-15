@@ -10,6 +10,9 @@ services:
       - php-backend
     volumes:
       - linguaeomnibus-data:/var/lib/linguaeomnibus
+    environment:
+      LINGUAEOMNIBUS_DB_PATH: /var/lib/linguaeomnibus/linguaeomnibus.sqlite
+      LINGUAEOMNIBUS_SECRET: linguaeomnibus-dev-secret-key-0123456789
     restart: unless-stopped
     healthcheck:
       test:

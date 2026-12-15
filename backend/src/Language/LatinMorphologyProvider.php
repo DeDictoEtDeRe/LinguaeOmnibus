@@ -5,7 +5,7 @@ namespace LinguaeOmnibus\Language;
 
 use InvalidArgumentException;
 
-final class LatinMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider
+final class LatinMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider, AdjectiveMorphologyProvider, ConjunctionMorphologyProvider, PrepositionMorphologyProvider, AdverbMorphologyProvider, PronounMorphologyProvider, DeterminerMorphologyProvider, NumeralMorphologyProvider
 {
     private const VERB_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:Latin_first_conjugation';
     private const SIGMATIC_FUTURE_SOURCE = 'https://en.wiktionary.org/wiki/amasso#Latin';
@@ -443,5 +443,191 @@ final class LatinMorphologyProvider implements VerbMorphologyProvider, NounMorph
             ],
             'forms' => $forms,
         ];
+    }
+
+
+
+
+    /**
+     * Latin adjective declension: 1st/2nd, 3rd, and mixed 3rd/1st-2nd classes.
+     */
+    public function inflectAdjective(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        if (preg_match('/^\p{L}+$/u', $lemma) !== 1) {
+            throw new InvalidArgumentException('Latin adjective lemmas must be a single word.');
+        }
+        $declension = MorphologyInput::choice($input, 'adjectiveDeclension', ['first_second', 'third', 'mixed_third']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:Latin_adjective_declension';
+        $cases = ['nominative', 'genitive', 'dative', 'accusative', 'ablative'];
+        $caseLabels = ['nominative' => 'Nominativ', 'genitive' => 'Genitiv', 'dative' => 'Dativ', 'accusative' => 'Akkusativ', 'ablative' => 'Ablativ'];
+
+        $forms = [];
+        if ($declension === 'first_second') {
+        if ($declension === 'first_second') {
+            // -us, -a, -um paradigm (e.g. bonus, bona, bonum)
+            // Extract stem: user supplies masculine nominative (bonus → bon-)
+            $stem = str_ends_with(strtolower($lemma), 'us') ? substr($lemma, 0, -2) : $lemma;
+            $masc = ['nominative' => 'us', 'genitive' => 'i', 'dative' => 'ō', 'accusative' => 'um', 'ablative' => 'ō'];
+            $fem  = ['nominative' => 'a',  'genitive' => 'ae', 'dative' => 'ae', 'accusative' => 'am', 'ablative' => 'ā'];
+            $neut = ['nominative' => 'um', 'genitive' => 'i', 'dative' => 'ō', 'accusative' => 'um', 'ablative' => 'ō'];
+            $mascP = ['nominative' => 'ī', 'genitive' => 'ōrum', 'dative' => 'īs', 'accusative' => 'ōs', 'ablative' => 'īs'];
+            $femP  = ['nominative' => 'ae', 'genitive' => 'ārum', 'dative' => 'īs', 'accusative' => 'ās', 'ablative' => 'īs'];
+            $neutP = ['nominative' => 'a',  'genitive' => 'ōrum', 'dative' => 'īs', 'accusative' => 'a',  'ablative' => 'īs'];
+            $genders = ['masculine' => $masc, 'feminine' => $fem, 'neuter' => $neut];
+            $plural  = ['masculine' => $mascP, 'feminine' => $femP, 'neuter' => $neutP];
+            foreach (['singular', 'plural'] as $number) {
+                foreach ($genders as $gender => $endings) {
+                    foreach ($cases as $case) {
+                        $surface = $stem . ($number === 'plural' ? $plural[$gender][$case] : $endings[$case]);
+                        $forms[] = [
+                            'id' => "adj_first_second_{$number}_{$gender}_{$case}",
+                            'label' => "{$caseLabels[$case]} · {$number} · {$gender}",
+                            'surface' => $surface,
+                            'features' => ['case' => $case, 'number' => $number, 'gender' => $gender],
+                            'status' => 'generated',
+                            'ruleId' => "la.adj.first-second.{$number}.{$case}",
+                            'source' => $source,
+                        ];
+                    }
+                }
+            }
+        }
+            // 3rd-declension consonant-stem (e.g. fortis, -e, -e)
+            $sing = ['nominative' => '', 'genitive' => 'ī', 'dative' => 'ī', 'accusative' => 'em', 'ablative' => 'e'];
+            $plur = ['nominative' => 'ēs', 'genitive' => 'ium', 'dative' => 'ibus', 'accusative' => 'ēs', 'ablative' => 'ibus'];
+            foreach ($sing as $case => $ending) {
+                $forms[] = ['id' => "adj_third_sg_{$case}", 'label' => "{$caseLabels[$case]} · singular", 'surface' => $lemma . $ending, 'features' => ['case' => $case, 'number' => 'singular'], 'status' => 'generated', 'ruleId' => "la.adj.third.singular.{$case}", 'source' => $source];
+            }
+            foreach ($plur as $case => $ending) {
+                $forms[] = ['id' => "adj_third_pl_{$case}", 'label' => "{$caseLabels[$case]} · plural", 'surface' => $lemma . $ending, 'features' => ['case' => $case, 'number' => 'plural'], 'status' => 'generated', 'ruleId' => "la.adj.third.plural.{$case}", 'source' => $source];
+            }
+        } else {
+            // Mixed 3rd/1st-2nd (e.g. miser, -a, -um → miserrimus)
+            $masc = ['nominative' => 'er', 'genitive' => 'ī', 'dative' => 'ō', 'accusative' => 'um', 'ablative' => 'ō'];
+            $fem  = ['nominative' => 'a',  'genitive' => 'ae', 'dative' => 'ae', 'accusative' => 'am', 'ablative' => 'ā'];
+            $neut = ['nominative' => 'um', 'genitive' => 'ī', 'dative' => 'ō', 'accusative' => 'um', 'ablative' => 'ō'];
+            $mascP = ['nominative' => 'ī', 'genitive' => 'ōrum', 'dative' => 'īs', 'accusative' => 'ōs', 'ablative' => 'īs'];
+            $femP  = ['nominative' => 'ae', 'genitive' => '-ārum', 'dative' => 'īs', 'accusative' => 'ās', 'ablative' => 'īs'];
+            $neutP = ['nominative' => 'a',  'genitive' => 'ōrum', 'dative' => 'īs', 'accusative' => 'a',  'ablative' => 'īs'];
+            $genders = ['masculine' => $masc, 'feminine' => $fem, 'neuter' => $neut];
+            $plural  = ['masculine' => $mascP, 'feminine' => $femP, 'neuter' => $neutP];
+            $stem = $lemma; // user supplies the masculine nominative
+            foreach (['singular', 'plural'] as $number) {
+                foreach ($genders as $gender => $endings) {
+                    foreach ($cases as $case) {
+                        $forms[] = [
+                            'id' => "adj_mixed_{$number}_{$gender}_{$case}",
+                            'label' => "{$caseLabels[$case]} · {$number} · {$gender}",
+                            'surface' => ($number === 'plural' ? $stem . $plural[$gender][$case] : $stem . $endings[$case]),
+                            'features' => ['case' => $case, 'number' => $number, 'gender' => $gender],
+                            'status' => 'generated',
+                            'ruleId' => "la.adj.mixed.{$number}.{$case}",
+                            'source' => $source,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return [
+            'language' => 'la',
+            'partOfSpeech' => 'adjective',
+            'lemma' => $lemma,
+            'paradigmClass' => $declension,
+            'generatorVersion' => 'la-adj-1',
+            'forms' => $forms,
+        ];
+    }
+
+
+    public function inflectConjunction(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'conjunctionType', ['coordinating', 'subordinating']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_conjunctions';
+        $coordinating = ['et','ac','atque','sed','aut','nec','nam','enim','namque','porro','quidem'];
+        $subordinating = ['ut','ne','dum','cum','postquam','priusquam','quod','quamquam','si','nisi','itaque','igitur'];
+        $valid = $type === 'coordinating' ? $coordinating : $subordinating;
+        if (!in_array($lemma, $valid, true)) throw new \InvalidArgumentException("The conjunction '{$lemma}' is not in the supported {$type} list.");
+        $forms = [['id'=>'base','label'=>'Base form','surface'=>$lemma,'features'=>['type'=>$type],'status'=>'attested','ruleId'=>'la.conj.' . $type,'source'=>$source]];
+        return ['language'=>'la','partOfSpeech'=>'conjunction','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'la-conj-1','forms'=>$forms];
+    }
+
+    public function inflectPreposition(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $governsCase = MorphologyInput::choice($input, 'governsCase', ['accusative', 'ablative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_prepositions';
+        $accusative = ['ad','apud','circum','contra','erga','in','per','trans','versus','super','sub'];
+        $ablative = ['ab','a','abs','de','ex','e','extra','post','prae','pro','sine','tenus'];
+        $valid = $governsCase === 'accusative' ? $accusative : $ablative;
+        if (!in_array($lemma, $valid, true)) throw new \InvalidArgumentException("The preposition '{$lemma}' does not govern the {$governsCase} case.");
+        $forms = [['id'=>'base','label'=>'Preposition (' . $governsCase . ')','surface'=>$lemma,'features'=>['governsCase'=>$governsCase],'status'=>'attested','ruleId'=>'la.prep.' . $governsCase,'source'=>$source]];
+        return ['language'=>'la','partOfSpeech'=>'preposition','lemma'=>$lemma,'paradigmClass'=>$governsCase,'generatorVersion'=>'la-prep-1','forms'=>$forms,'notes'=>['Latin prepositions govern either the accusative (motion/direction) or the ablative (state/cause). Several prepositions are double-governing.']];
+    }
+
+    public function inflectAdverb(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'adverbType', ['manner','degree','time','place','frequency','manner']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_adverbs';
+        $forms = [
+            ['id'=>'base','label'=>'Adverb','surface'=>$lemma,'features'=>['role'=>'adverb','type'=>$type],'status'=>'attested','ruleId'=>'la.adv.base','source'=>$source],
+        ];
+        return ['language'=>'la','partOfSpeech'=>'adverb','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'la-adv-1','forms'=>$forms];
+    }
+
+    public function inflectPronoun(array $input): array
+    {
+        $person = MorphologyInput::choice($input, 'person', ['first','second','third']);
+        $type = MorphologyInput::choice($input, 'pronounType', ['personal','demonstrative','interrogative','relative','reflexive']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_pronouns';
+        $personal = [
+            'first' => ['nominative'=>'ego','genitive'=>'mei','dative'=>'mihi','accusative'=>'me','ablative'=>'me'],
+            'second' => ['nominative'=>'tu','genitive'=>'tui','dative'=>'tibi','accusative'=>'te','ablative'=>'te'],
+            'third' => ['nominative'=>'ille / illa / illud','genitive'=>'illius','dative'=>'illi','accusative'=>'illum / illam / illud','ablative'=>'illo / illa / illo'],
+        ];
+        $demonstrative = ['hicc / haec / hoc','ille / illa / illud','ipse / ipsa / ipsum'];
+        $forms = [];
+        $base = $type === 'personal' ? $personal[$person] : null;
+        if ($base !== null) {
+            foreach ($base as $case => $val) {
+                $forms[] = ['id'=>'prn_' . $type . '_' . $person . '_' . $case,'label'=>ucfirst($case),'surface'=>$val,'features'=>['case'=>$case,'person'=>$person,'type'=>$type],'status'=>'attested','ruleId'=>'la.pron.' . $type,'source'=>$source];
+            }
+        }
+        return ['language'=>'la','partOfSpeech'=>'pronoun','lemma'=>$person . ' person ' . $type,'paradigmClass'=>$type,'generatorVersion'=>'la-pron-1','forms'=>$forms];
+    }
+
+    public function inflectDeterminer(array $input): array
+    {
+        $type = MorphologyInput::choice($input, 'determinerType', ['demonstrative','indefinite','quantifier','superlative']);
+        $number = MorphologyInput::choice($input, 'number', ['singular','plural']);
+        $gender = MorphologyInput::choice($input, 'gender', ['masculine','feminine','neuter']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_determiners';
+        $demonstrative = [
+            'masculine' => ['singular'=>'hic / ille / ipse','plural'=>'hī / illī / ipsī'],
+            'feminine' => ['singular'=>'haec / illa / ipsa','plural'=>'haec / illae / ipsae'],
+            'neuter' => ['singular'=>'hoc / illud / ipsum','plural'=>'haec / illa / ipsa'],
+        ];
+        $indefinite = ['singular'=>'qui / quae / quod (indef.)','plural'=>'qui / quae / quod'];
+        $surface = $type === 'demonstrative' ? $demonstrative[$gender][$number] : ($type === 'indefinite' ? $indefinite[$number] : '—');
+        $forms = [['id'=>'det_' . $type . '_' . $number . '_' . $gender,'label'=>ucfirst($type) . ' ' . $number . ' ' . $gender,'surface'=>$surface,'features'=>['type'=>$type,'number'=>$number,'gender'=>$gender],'status'=>'attested','ruleId'=>'la.det.' . $type,'source'=>$source]];
+        return ['language'=>'la','partOfSpeech'=>'determiner','lemma'=>$type,'paradigmClass'=>$type,'generatorVersion'=>'la-det-1','forms'=>$forms];
+    }
+
+    public function inflectNumeral(array $input): array
+    {
+        $value = (int) MorphologyInput::requiredText($input, 'value');
+        $type = MorphologyInput::choice($input, 'numeralType', ['cardinal','ordinal']);
+        $source = 'https://en.wiktionary.org/wiki/Category:Latin_numerals';
+        $cardinals = ['nullus','unus','duo','tres','quattuor','quinque','sex','septem','octo','novem','decem'];
+        $ordinals = ['primus','secundus','tertius','quartus','quintus','sexus','septimus','octavus','nonus','decimus'];
+        $list = $type === 'cardinal' ? $cardinals : $ordinals;
+        // Ordinals are 1-based (1→primus, 2→secundus…); cardinals are 0-based.
+        $index = $type === 'ordinal' ? $value - 1 : $value;
+        $surface = $index >= 0 && $index < count($list) ? $list[$index] : (string)$value;
+        $forms = [['id'=>'num_' . $type . '_' . $value,'label'=>ucfirst($type) . ' ' . $value,'surface'=>$surface,'features'=>['value'=>$value,'type'=>$type],'status'=>'attested','ruleId'=>'la.num.' . $type,'source'=>$source]];
+        return ['language'=>'la','partOfSpeech'=>'numeral','lemma'=>(string)$value,'paradigmClass'=>$type,'generatorVersion'=>'la-num-1','forms'=>$forms];
     }
 }

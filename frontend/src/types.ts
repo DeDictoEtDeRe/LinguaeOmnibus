@@ -13,7 +13,7 @@ export interface LanguageInputField {
   label: string;
   type: InputControl;
   required: boolean;
-  options: LanguageInputOption[];
+  options?: LanguageInputOption[];
   description?: string;
   placeholder?: string;
 }
@@ -37,6 +37,13 @@ export interface LanguageInfo {
   morphology: {
     verbs: LanguageOperation;
     nouns: LanguageOperation;
+    adjectives?: LanguageOperation;
+    conjunctions?: LanguageOperation;
+    prepositions?: LanguageOperation;
+    adverbs?: LanguageOperation;
+    pronouns?: LanguageOperation;
+    determiners?: LanguageOperation;
+    numerals?: LanguageOperation;
   };
 }
 
@@ -116,10 +123,133 @@ export interface NounResult {
   validationNote?: string;
 }
 
+export interface AdjectiveForm {
+  id: string;
+  label: string;
+  surface: string;
+  features: Record<string, string>;
+  status: string;
+  ruleId: string;
+  source?: string;
+}
+
+export interface AdjectiveResult {
+  language: string;
+  partOfSpeech: "adjective";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  notes?: string[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface ConjunctionResult {
+  language: string;
+  partOfSpeech: "conjunction";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface PrepositionResult {
+  language: string;
+  partOfSpeech: "preposition" | "particle";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  notes?: string[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface AdverbResult {
+  language: string;
+  partOfSpeech: "adverb";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface PronounResult {
+  language: string;
+  partOfSpeech: "pronoun";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface DeterminerResult {
+  language: string;
+  partOfSpeech: "determiner";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+export interface NumeralResult {
+  language: string;
+  partOfSpeech: "numeral";
+  lemma: string;
+  paradigmClass: string;
+  generatorVersion: string;
+  forms: AdjectiveForm[];
+  englishMeanings?: LexemeMeaning[];
+}
+
+// ── Membership ───────────────────────────────────────────────────────────
+
+export interface MemberInfo {
+  id: number;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  memberId: number;
+  email: string;
+  token: string;
+}
+
 export interface ApiError {
   error: {
     code: string;
     message: string;
   };
   requestId?: string;
+}
+
+// ── Sentence analysis ────────────────────────────────────────────────────
+
+export interface SentenceToken {
+  index: number;
+  surface: string;
+  pos: string;
+  lemma: string;
+  confidence: "high" | "inferred";
+}
+
+export interface SentencePhrase {
+  type: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface SentenceResult {
+  language: string;
+  partOfSpeech: "sentence";
+  sentence: string;
+  generatorVersion: string;
+  tokenCount: number;
+  tokens: SentenceToken[];
+  phrases: SentencePhrase[];
 }

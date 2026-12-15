@@ -6,10 +6,11 @@ namespace LinguaeOmnibus\Language;
 use InvalidArgumentException;
 use PDO;
 
-final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider
+final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider, AdjectiveMorphologyProvider, ConjunctionMorphologyProvider, PrepositionMorphologyProvider, AdverbMorphologyProvider, PronounMorphologyProvider, DeterminerMorphologyProvider, NumeralMorphologyProvider
 {
     private const VERB_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:German_verbs';
     private const NOUN_SOURCE = 'https://en.wikipedia.org/wiki/German_nouns';
+    private const ADJ_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:German_adjective_endings';
 
     private ?GermanVerbRepository $repository = null;
 
@@ -584,8 +585,6 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
         }
         $gender = MorphologyInput::choice($input, 'gender', ['masculine', 'feminine', 'neuter']);
         $pluralEnding = MorphologyInput::choice($input, 'pluralEnding', ['s', 'e', 'er', 'en', 'n', 'none']);
-<<<<<<< HEAD
-=======
         $plural = $lemma . ($pluralEnding === 'none' ? '' : $pluralEnding);
         $pluralDative = in_array($pluralEnding, ['e', 'er'], true)
             ? $plural . 'n'
@@ -641,7 +640,6 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
                 }
             }
         }
->>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
 
         // --- Cross-validate against the noun lexicon when available ---------
         $dbRecord = null;
@@ -759,7 +757,6 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
             'language' => 'de',
             'partOfSpeech' => 'noun',
             'lemma' => $lemma,
-<<<<<<< HEAD
             'generatorVersion' => 'de-noun-3',
             'declension' => [
                 'pattern' => 'four-case singular and plural declension',
@@ -767,12 +764,6 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
                     . ($dbRecord !== null
                         ? 'Gender and plural ending cross-validated against the local lexicon.'
                         : 'Gender and the plural ending are user-supplied; the lemma is not in the local lexicon.'),
-=======
-            'generatorVersion' => 'de-noun-2',
-            'declension' => [
-                'pattern' => 'four-case singular and plural declension',
-                'note' => 'This limited pattern returns Nominativ, Genitiv, Akkusativ, and Dativ for singular and plural. Gender and the plural ending are supplied; umlaut, irregular, and lexical genitive/dative alternations are not inferred.',
->>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
             ],
             'forms' => $forms,
         ];
@@ -849,63 +840,385 @@ final class GermanMorphologyProvider implements VerbMorphologyProvider, NounMorp
         ][$case];
     }
 
+
     /**
-     * @return array<string, mixed>
+     * German adjective declension (strong / weak / mixed), adverb,
+     * and comparative / superlative.
+     *
+     * Strong declension  = no article preceding the adjective.
+     * Weak declension    = after the definite article (der, die, das).
+     * Mixed declension   = after the indefinite article (ein, eine, ein).
      */
-    private static function nounForm(
-        string $number,
-        string $case,
-        string $caseLabel,
-        string $articleType,
-        string $surface,
-        string $gender
-    ): array {
-        $articleLabel = $articleType === 'definite' ? 'bestimmt' : 'unbestimmt';
-        return GeneratedForm::noun(
-            $number . '_' . $articleType . '_' . $case,
-            $caseLabel . ' · ' . $articleLabel,
-            $surface,
-            [
-                'case' => $case,
-                'number' => $number,
-                'gender' => $gender,
-                'articleType' => $articleType,
-                'article' => $articleType === 'definite' ? 'definite' : ($number === 'singular' ? 'indefinite' : 'none'),
-            ],
-            'de.noun.' . $number . '.' . $articleType . '.' . $case,
-            self::NOUN_SOURCE
-        );
-    }
-
-    private static function singularDefiniteArticle(string $gender, string $case): string
+    public function inflectAdjective(array $input): array
     {
-        $articles = [
-            'masculine' => ['nominative' => 'der', 'genitive' => 'des', 'accusative' => 'den', 'dative' => 'dem'],
-            'feminine' => ['nominative' => 'die', 'genitive' => 'der', 'accusative' => 'die', 'dative' => 'der'],
-            'neuter' => ['nominative' => 'das', 'genitive' => 'des', 'accusative' => 'das', 'dative' => 'dem'],
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        if (preg_match('/^\p{L}+$/u', $lemma) !== 1) {
+            throw new InvalidArgumentException('German adjective lemmas must be a single word.');
+        }
+        $articleType = MorphologyInput::choice($input, 'articleType', ['strong', 'weak', 'mixed']);
+        $stem = $lemma;
+
+        // Comparison
+        $lower = strtolower($lemma);
+        if (in_array($lower, ['gut', 'groß', 'gross'], true)) {
+            $comparative = 'besser';
+            $superlative = 'am besten';
+        } elseif (in_array($lower, ['wohl'], true)) {
+            $comparative = 'wohler';
+            $superlative = 'am wohlsten';
+        } elseif (preg_match('/(?:-el$|-er$|-em$|-es$|-en$)/i', $lemma)) {
+            $comparative = $stem . 'er';
+            $superlative = 'am ' . $stem . 'sten';
+        } else {
+            $comparative = $stem . 'er';
+            $superlative = 'am ' . $stem . 'sten';
+        }
+
+        $adverb = $lemma;
+
+        $strong = [
+            'masculine' => ['nominative' => 'er', 'genitive' => 'en', 'accusative' => 'en', 'dative' => 'em'],
+            'feminine'  => ['nominative' => 'e',  'genitive' => 'er', 'accusative' => 'e',  'dative' => 'er'],
+            'neuter'    => ['nominative' => 'es', 'genitive' => 'en', 'accusative' => 'es', 'dative' => 'em'],
         ];
+        $strongPlural = ['nominative' => 'e', 'genitive' => 'er', 'accusative' => 'e', 'dative' => 'en'];
 
-        return $articles[$gender][$case];
-    }
-
-    private static function singularIndefiniteArticle(string $gender, string $case): string
-    {
-        $articles = [
-            'masculine' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'einen', 'dative' => 'einem'],
-            'feminine' => ['nominative' => 'eine', 'genitive' => 'einer', 'accusative' => 'eine', 'dative' => 'einer'],
-            'neuter' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'ein', 'dative' => 'einem'],
+        $weak = [
+            'masculine' => ['nominative' => '',    'genitive' => 'en', 'accusative' => 'en', 'dative' => 'en'],
+            'feminine'  => ['nominative' => '',    'genitive' => 'en', 'accusative' => '',    'dative' => 'en'],
+            'neuter'    => ['nominative' => '',    'genitive' => 'en', 'accusative' => '',    'dative' => 'en'],
         ];
+        $weakPlural = ['nominative' => '', 'genitive' => 'en', 'accusative' => '', 'dative' => 'en'];
 
-        return $articles[$gender][$case];
-    }
+        $mixed = [
+            'masculine' => ['nominative' => 'er', 'genitive' => 'en', 'accusative' => 'en', 'dative' => 'en'],
+            'feminine'  => ['nominative' => 'e',  'genitive' => 'en', 'accusative' => 'e',  'dative' => 'en'],
+            'neuter'    => ['nominative' => 'es', 'genitive' => 'en', 'accusative' => 'es', 'dative' => 'en'],
+        ];
+        $mixedPlural = $weakPlural;
 
-    private static function pluralDefiniteArticle(string $case): string
-    {
+        $table = match ($articleType) {
+            'strong' => ['singular' => $strong, 'plural' => $strongPlural],
+            'weak'   => ['singular' => $weak,   'plural' => $weakPlural],
+            'mixed'  => ['singular' => $mixed,  'plural' => $mixedPlural],
+        };
+
+        $cases = ['nominative' => 'Nominativ', 'genitive' => 'Genitiv', 'accusative' => 'Akkusativ', 'dative' => 'Dativ'];
+        $genders = ['masculine', 'feminine', 'neuter'];
+
+        $forms = [];
+        $source = self::ADJ_SOURCE;
+        $add = function (string $id, string $label, string $surface, array $features, string $ruleId) use (&$forms, $source): void {
+            $forms[] = [
+                'id' => $id,
+                'label' => $label,
+                'surface' => $surface,
+                'features' => $features,
+                'status' => 'generated',
+                'ruleId' => $ruleId,
+                'source' => $source,
+            ];
+        };
+
+        foreach (['singular', 'plural'] as $number) {
+            if ($number === 'singular') {
+                foreach ($genders as $gender) {
+                    foreach ($cases as $case => $caseLabel) {
+                        $ending = $table['singular'][$gender][$case];
+                        $add(
+                            "adj_{$articleType}_sg_{$gender}_{$case}",
+                            "{$caseLabel} · {$gender} · singular ({$articleType})",
+                            $stem . $ending,
+                            ['case' => $case, 'number' => 'singular', 'gender' => $gender, 'articleType' => $articleType],
+                            "de.adj.{$articleType}.singular.{$gender}.{$case}"
+                        );
+                    }
+                }
+            } else {
+                foreach ($cases as $case => $caseLabel) {
+                    $ending = $table['plural'][$case];
+                    $add(
+                        "adj_{$articleType}_pl_{$case}",
+                        "{$caseLabel} · plural ({$articleType})",
+                        $stem . $ending,
+                        ['case' => $case, 'number' => 'plural', 'articleType' => $articleType],
+                        "de.adj.{$articleType}.plural.{$case}"
+                    );
+                }
+            }
+        }
+
+        $add('adverb', 'Adverb (unflektiert)', $adverb, ['role' => 'adverb'], 'de.adj.adverb');
+        $add('comparative', 'Komparativ', $comparative, ['degree' => 'comparative'], 'de.adj.comparative');
+        $add('superlative', 'Superlativ', $superlative, ['degree' => 'superlative'], 'de.adj.superlative');
+
         return [
-            'nominative' => 'die',
-            'genitive' => 'der',
-            'accusative' => 'die',
-            'dative' => 'den',
-        ][$case];
+            'language' => 'de',
+            'partOfSpeech' => 'adjective',
+            'lemma' => $lemma,
+            'paradigmClass' => $articleType,
+            'generatorVersion' => 'de-adj-1',
+            'forms' => $forms,
+            'notes' => [
+                'Strong declension: the adjective carries the full case, gender, and number marking when no article is present. '
+                . 'Weak declension: after the definite article the ending is usually -e or -en. '
+                . 'Mixed declension: after ein/eine/ein the nominative singular uses strong endings; all other slots use weak endings. '
+                . 'Adverb form is uninflected for regular adjectives.',
+            ],
+        ];
+    }
+
+    // ─── Conjunctions ───
+    public function inflectConjunction(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'conjunctionType', ['coordinating', 'subordinating', 'connecting', 'adverbial']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_conjunctions';
+
+        $conjunctions = [
+            'coordinating' => [
+                'und' => 'and', 'oder' => 'or', 'aber' => 'but', 'denn' => 'for (because)',
+                'sondern' => 'but rather', 'sonst' => 'otherwise',
+            ],
+            'subordinating' => [
+                'weil' => 'because', 'dass' => 'that', 'wenn' => 'if / when',
+                'obwohl' => 'although', 'während' => 'while', 'damit' => 'so that',
+                'dass' => 'that', 'falls' => 'in case', 'bis' => 'until',
+            ],
+            'connecting' => [
+                'deswegen' => 'therefore', 'daher' => 'therefore', 'also' => 'so',
+                'folglich' => 'consequently', 'somit' => 'thus', 'insofern' => 'insofar as',
+                'jedoch' => 'however', 'demnach' => 'accordingly',
+            ],
+            'adverbial' => [
+                'allerdings' => 'indeed', 'eigentlich' => 'actually', 'übrigens' => 'by the way',
+                'natürlich' => 'naturally', 'vielleicht' => 'perhaps', 'allerdings' => 'certainly',
+            ],
+        ];
+
+        $meaning = $conjunctions[$type][$lemma] ?? null;
+        if ($meaning === null) {
+            throw new \InvalidArgumentException("The conjunction '{$lemma}' is not in the supported {$type} list.");
+        }
+
+        $forms = [
+            ['id' => 'base', 'label' => 'Base form', 'surface' => $lemma, 'features' => ['type' => $type], 'status' => 'attested', 'ruleId' => 'de.conj.' . $type, 'source' => $source],
+        ];
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'conjunction',
+            'lemma' => $lemma,
+            'paradigmClass' => $type,
+            'generatorVersion' => 'de-conj-1',
+            'forms' => $forms,
+            'englishMeanings' => [$meaning],
+        ];
+    }
+
+    // ─── Prepositions ───
+    public function inflectPreposition(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $governsCase = MorphologyInput::choice($input, 'governsCase', ['accusative', 'dative', 'both', 'genitive']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_prepositions';
+
+        $known = [
+            'accusative' => ['in', 'an', 'auf', 'hinter', 'über', 'ohne', 'für', 'um', 'durch', 'gegen', 'entlang'],
+            'dative'     => ['aus', 'bei', 'mit', 'nach', 'seit', 'von', 'außer', 'gegenüber', 'statt'],
+            'both'       => ['an', 'in', 'auf', 'hinter', 'über', 'vor', 'unter', 'zwischen', 'bei'],
+            'genitive'   => ['wegen', 'trotz', 'statt', 'während', 'anlässlich'],
+        ];
+
+        $meaning = match (true) {
+            $governsCase === 'both' => 'accusative (wo?) or dative (woran?/wozu?)',
+            $governsCase === 'accusative' => 'accusative',
+            $governsCase === 'dative' => 'dative',
+            $governsCase === 'genitive' => 'genitive (formal)',
+            default => 'unknown',
+        };
+
+        $forms = [
+            ['id' => 'base', 'label' => 'Preposition (' . $governsCase . ' case)', 'surface' => $lemma, 'features' => ['governsCase' => $governsCase], 'status' => 'attested', 'ruleId' => 'de.prep.' . $governsCase, 'source' => $source],
+        ];
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'preposition',
+            'lemma' => $lemma,
+            'paradigmClass' => $governsCase,
+            'generatorVersion' => 'de-prep-1',
+            'forms' => $forms,
+            'notes' => ['German two-way prepositions (Wechselpräpositionen) govern the accusative for direction (wohin?) and the dative for location (wo?).'],
+        ];
+    }
+
+    // ─── Adverbs ───
+    public function inflectAdverb(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'adverbType', ['manner', 'time', 'place', 'degree', 'frequency', 'concessive']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_adverbs';
+
+        $manner = $lemma; // uninflected
+        $comparative = $manner . 'er';
+        $superlative = 'am ' . $manner . 'sten';
+
+        $forms = [
+            ['id' => 'base', 'label' => 'Adverb (unflektiert)', 'surface' => $manner, 'features' => ['role' => 'adverb', 'type' => $type], 'status' => 'generated', 'ruleId' => 'de.adv.base', 'source' => $source],
+            ['id' => 'comparative', 'label' => 'Komparativ', 'surface' => $comparative, 'features' => ['degree' => 'comparative'], 'status' => 'generated', 'ruleId' => 'de.adv.comparative', 'source' => $source],
+            ['id' => 'superlative', 'label' => 'Superlativ', 'surface' => $superlative, 'features' => ['degree' => 'superlative'], 'status' => 'generated', 'ruleId' => 'de.adv.superlative', 'source' => $source],
+        ];
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'adverb',
+            'lemma' => $lemma,
+            'paradigmClass' => $type,
+            'generatorVersion' => 'de-adv-1',
+            'forms' => $forms,
+        ];
+    }
+
+    // ─── Pronouns ───
+    public function inflectPronoun(array $input): array
+    {
+        $person = MorphologyInput::choice($input, 'person', ['first', 'second', 'third']);
+        $gender = MorphologyInput::choice($input, 'gender', ['masculine', 'feminine', 'neuter', 'plural']);
+        $type = MorphologyInput::choice($input, 'pronounType', ['personal', 'possessive', 'reflexive', 'demonstrative', 'interrogative']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_pronouns';
+
+        $personal = [
+            'first' => ['singular' => 'ich', 'plural' => 'wir'],
+            'second' => ['singular' => 'du', 'plural' => 'ihr'],
+            'third' => ['masculine' => 'er', 'feminine' => 'sie', 'neuter' => 'es', 'plural' => 'sie'],
+        ];
+
+        $cases = ['nominative' => 'Nominativ', 'accusative' => 'Akkusativ', 'dative' => 'Dativ', 'genitive' => 'Genitiv'];
+
+        $forms = [];
+        foreach ($cases as $case => $label) {
+            $val = match ($case) {
+                'nominative' => $personal[$person][$gender === 'plural' ? 'plural' : ($person === 'third' ? $gender : 'singular')] ?? '—',
+                'accusative' => match ($person) {
+                    'first' => $gender === 'plural' ? 'uns' : 'mich',
+                    'second' => $gender === 'plural' ? 'euch' : 'dich',
+                    'third' => match ($gender) { 'masculine' => 'ihn', 'feminine' => 'sie', 'neuter' => 'es', 'plural' => 'sie' },
+                },
+                'dative' => match ($person) {
+                    'first' => $gender === 'plural' ? 'uns' : 'mir',
+                    'second' => $gender === 'plural' ? 'euch' : 'dir',
+                    'third' => match ($gender) { 'masculine' => 'ihm', 'feminine' => 'ihr', 'neuter' => 'ihm', 'plural' => 'ihnen' },
+                },
+                'genitive' => match ($person) {
+                    'third' => match ($gender) { 'masculine' => 'seiner', 'feminine' => 'ihrer', 'neuter' => 'seiner', 'plural' => 'ihrer' },
+                    default => '—',
+                },
+            };
+            $forms[] = ['id' => 'personal_' . $case, 'label' => $label, 'surface' => $val, 'features' => ['case' => $case, 'person' => $person, 'gender' => $gender], 'status' => 'attested', 'ruleId' => 'de.pron.personal.' . $case, 'source' => $source];
+        }
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'pronoun',
+            'lemma' => $person . ' person ' . $gender,
+            'paradigmClass' => $type,
+            'generatorVersion' => 'de-pron-1',
+            'forms' => $forms,
+        ];
+    }
+
+    // ─── Determiners ───
+    public function inflectDeterminer(array $input): array
+    {
+        $type = MorphologyInput::choice($input, 'determinerType', ['definite', 'indefinite', 'possessive', 'negative', 'interrogative', 'demonstrative']);
+        $gender = MorphologyInput::choice($input, 'gender', ['masculine', 'feminine', 'neuter']);
+        $number = MorphologyInput::choice($input, 'number', ['singular', 'plural']);
+        $case = MorphologyInput::choice($input, 'case', ['nominative', 'genitive', 'accusative', 'dative']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_determiners';
+
+        $tables = [
+            'definite' => [
+                'masculine' => ['nominative' => 'der', 'genitive' => 'des', 'accusative' => 'den', 'dative' => 'dem'],
+                'feminine' => ['nominative' => 'die', 'genitive' => 'der', 'accusative' => 'die', 'dative' => 'der'],
+                'neuter' => ['nominative' => 'das', 'genitive' => 'des', 'accusative' => 'das', 'dative' => 'dem'],
+                'plural' => ['nominative' => 'die', 'genitive' => 'der', 'accusative' => 'die', 'dative' => 'den'],
+            ],
+            'indefinite' => [
+                'masculine' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'einen', 'dative' => 'einem'],
+                'feminine' => ['nominative' => 'eine', 'genitive' => 'einer', 'accusative' => 'eine', 'dative' => 'einer'],
+                'neuter' => ['nominative' => 'ein', 'genitive' => 'eines', 'accusative' => 'ein', 'dative' => 'einem'],
+                'plural' => ['nominative' => '', 'genitive' => '', 'accusative' => '', 'dative' => ''],
+            ],
+            'possessive' => [
+                'masculine' => ['nominative' => 'meiner', 'genitive' => 'meines', 'accusative' => 'meinen', 'dative' => 'meinem'],
+                'feminine' => ['nominative' => 'meine', 'genitive' => 'meiner', 'accusative' => 'meine', 'dative' => 'meiner'],
+                'neuter' => ['nominative' => 'meines', 'genitive' => 'meines', 'accusative' => 'meines', 'dative' => 'meinem'],
+                'plural' => ['nominative' => 'meine', 'genitive' => 'meiner', 'accusative' => 'meine', 'dative' => 'meinen'],
+            ],
+            'negative' => [
+                'masculine' => ['nominative' => 'kein', 'genitive' => 'keines', 'accusative' => 'keinen', 'dative' => 'keinem'],
+                'feminine' => ['nominative' => 'keine', 'genitive' => 'keiner', 'accusative' => 'keine', 'dative' => 'keiner'],
+                'neuter' => ['nominative' => 'kein', 'genitive' => 'keines', 'accusative' => 'kein', 'dative' => 'keinem'],
+                'plural' => ['nominative' => 'keine', 'genitive' => 'keiner', 'accusative' => 'keine', 'dative' => 'keinen'],
+            ],
+            'interrogative' => [
+                'masculine' => ['nominative' => 'welcher', 'genitive' => 'welches', 'accusative' => 'welchen', 'dative' => 'welchem'],
+                'feminine' => ['nominative' => 'welche', 'genitive' => 'welcher', 'accusative' => 'welche', 'dative' => 'welcher'],
+                'neuter' => ['nominative' => 'welches', 'genitive' => 'welches', 'accusative' => 'welches', 'dative' => 'welchem'],
+                'plural' => ['nominative' => 'welche', 'genitive' => 'welcher', 'accusative' => 'welche', 'dative' => 'welchen'],
+            ],
+            'demonstrative' => [
+                'masculine' => ['nominative' => 'dieser', 'genitive' => 'dieses', 'accusative' => 'diesen', 'dative' => 'diesem'],
+                'feminine' => ['nominative' => 'diese', 'genitive' => 'dieser', 'accusative' => 'diese', 'dative' => 'dieser'],
+                'neuter' => ['nominative' => 'dieses', 'genitive' => 'dieses', 'accusative' => 'dieses', 'dative' => 'diesem'],
+                'plural' => ['nominative' => 'diese', 'genitive' => 'dieser', 'accusative' => 'diese', 'dative' => 'diesen'],
+            ],
+        ];
+
+        $slot = $number === 'plural' ? 'plural' : $gender;
+        $surface = $tables[$type][$slot][$case];
+
+        $forms = [
+            ['id' => 'det_' . $type . '_' . $number . '_' . $case, 'label' => ucfirst($case) . ' ' . $number . ' ' . $type, 'surface' => $surface, 'features' => ['case' => $case, 'number' => $number, 'gender' => $gender, 'type' => $type], 'status' => 'attested', 'ruleId' => 'det.' . $type . '.' . $case, 'source' => $source],
+        ];
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'determiner',
+            'lemma' => $type,
+            'paradigmClass' => $type,
+            'generatorVersion' => 'de-det-1',
+            'forms' => $forms,
+        ];
+    }
+
+    // ─── Numerals ───
+    public function inflectNumeral(array $input): array
+    {
+        $value = (int) MorphologyInput::requiredText($input, 'value');
+        $type = MorphologyInput::choice($input, 'numeralType', ['cardinal', 'ordinal']);
+        $source = 'https://en.wiktionary.org/wiki/Appendix:German_numerals';
+
+        $cardinals = ['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn',
+            'elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn','zwanzig'];
+        $ordinals = ['erster','zweiter','dritter','vierter','fünfter','sechster','siebter','achter','neunter','zehnter'];
+
+        // Ordinals are 1-based (1→erster, 2→zweiter…); cardinals are 0-based.
+        $index = $type === 'ordinal' ? $value - 1 : $value;
+        $surface = $type === 'cardinal' ? ($index >= 0 && $index < count($cardinals) ? $cardinals[$index] : (string)$value) : ($index >= 0 && $index < count($ordinals) ? $ordinals[$index] : $value . '.');
+
+        $forms = [
+            ['id' => 'num_' . $type . '_' . $value, 'label' => ucfirst($type) . ' ' . $value, 'surface' => $surface, 'features' => ['value' => $value, 'type' => $type], 'status' => 'attested', 'ruleId' => 'de.num.' . $type, 'source' => $source],
+        ];
+
+        return [
+            'language' => 'de',
+            'partOfSpeech' => 'numeral',
+            'lemma' => (string)$value,
+            'paradigmClass' => $type,
+            'generatorVersion' => 'de-num-1',
+            'forms' => $forms,
+        ];
     }
 }

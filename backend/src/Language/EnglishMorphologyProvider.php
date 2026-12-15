@@ -5,7 +5,7 @@ namespace LinguaeOmnibus\Language;
 
 use InvalidArgumentException;
 
-final class EnglishMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider
+final class EnglishMorphologyProvider implements VerbMorphologyProvider, NounMorphologyProvider, AdjectiveMorphologyProvider, ConjunctionMorphologyProvider, PrepositionMorphologyProvider, AdverbMorphologyProvider, PronounMorphologyProvider, DeterminerMorphologyProvider, NumeralMorphologyProvider
 {
     private const VERB_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:English_verbs';
     private const NOUN_SOURCE = 'https://en.wiktionary.org/wiki/Appendix:English_nouns';
@@ -490,5 +490,144 @@ final class EnglishMorphologyProvider implements VerbMorphologyProvider, NounMor
                 ),
             ],
         ];
+    }
+
+    
+
+
+    public function inflectAdjective(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        if (preg_match('/^[A-Za-z]+$/D', $lemma) !== 1) {
+            throw new InvalidArgumentException('English adjective lemmas must contain ASCII letters only.');
+        }
+        $lower = strtolower($lemma);
+        // Irregular forms
+        $irregular = [
+            'good' => ['better', 'best'],
+            'bad' => ['worse', 'worst'],
+            'far' => ['farther', 'farthest'],
+            'little' => ['less', 'least'],
+            'many' => ['more', 'most'],
+            'much' => ['more', 'most'],
+        ];
+        if (isset($irregular[$lower])) {
+            $comparative = $irregular[$lower][0];
+            $superlative = $irregular[$lower][1];
+        } elseif (str_ends_with($lower, 'y') && preg_match('/[^aeiou]y$/i', $lower) === 1) {
+            $comparative = substr($lemma, 0, -1) . 'ier';
+            $superlative = substr($lemma, 0, -1) . 'iest';
+        } elseif (str_ends_with($lower, 'e')) {
+            $comparative = $lemma . 'r';
+            $superlative = 'most ' . $lemma;
+        } else {
+            $comparative = $lemma . 'r';
+            $superlative = 'most ' . $lemma;
+        }
+        $source = 'https://en.wiktionary.org/wiki/English_adjectives';
+        return [
+            'language' => 'en',
+            'partOfSpeech' => 'adjective',
+            'lemma' => $lemma,
+            'paradigmClass' => 'english-comparative',
+            'generatorVersion' => 'en-adj-1',
+            'forms' => [
+                ['id' => 'base', 'label' => 'Base form', 'surface' => $lemma, 'features' => ['degree' => 'positive'], 'status' => 'generated', 'ruleId' => 'en.adj.base', 'source' => $source],
+                ['id' => 'comparative', 'label' => 'Comparative', 'surface' => $comparative, 'features' => ['degree' => 'comparative'], 'status' => 'generated', 'ruleId' => 'en.adj.comparative', 'source' => $source],
+                ['id' => 'superlative', 'label' => 'Superlative', 'surface' => $superlative, 'features' => ['degree' => 'superlative'], 'status' => 'generated', 'ruleId' => 'en.adj.superlative', 'source' => $source],
+            ],
+        ];
+    }
+
+
+    public function inflectConjunction(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'conjunctionType', ['coordinating', 'subordinating', 'correlative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_conjunctions';
+        $coordinating = ['and','but','or','nor','for','yet','so'];
+        $subordinating = ['because','although','when','while','if','unless','since','after','before','until','so that','in order that'];
+        $correlative = ['both...and','not only...but also','either...or','neither...nor','whether...or','if...then'];
+        $meaning = null;
+        if ($type === 'coordinating' && in_array($lemma, $coordinating, true)) $meaning = $lemma;
+        elseif ($type === 'subordinating' && in_array($lemma, $subordinating, true)) $meaning = $lemma;
+        else throw new \InvalidArgumentException("The conjunction '{$lemma}' is not in the supported {$type} list.");
+        return ['language'=>'en','partOfSpeech'=>'conjunction','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'en-conj-1','forms'=>[['id'=>'base','label'=>'Base form','surface'=>$lemma,'features'=>['type'=>$type],'status'=>'attested','ruleId'=>'en.conj.'.$type,'source'=>$source]],'englishMeanings'=>[$meaning]];
+    }
+
+    public function inflectPreposition(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'prepositionType', ['simple','complex','verb-preposition']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_prepositions';
+        $forms = [['id'=>'base','label'=>'Preposition','surface'=>$lemma,'features'=>['type'=>$type],'status'=>'attested','ruleId'=>'en.prep.'.$type,'source'=>$source]];
+        return ['language'=>'en','partOfSpeech'=>'preposition','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'en-prep-1','forms'=>$forms,'notes'=>['English prepositions are invariable; compound prepositions (e.g. because of, in spite of) behave as single units.']];
+    }
+
+    public function inflectAdverb(array $input): array
+    {
+        $lemma = MorphologyInput::requiredText($input, 'lemma');
+        $type = MorphologyInput::choice($input, 'adverbType', ['manner','degree','frequency','time','place','certainty']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_adverbs';
+        // Adverbs in English are generally uninflected
+        $forms = [
+            ['id'=>'base','label'=>'Adverb','surface'=>$lemma,'features'=>['role'=>'adverb','type'=>$type],'status'=>'attested','ruleId'=>'en.adv.base','source'=>$source],
+            ['id'=>'comparative','label'=>'Comparative','surface'=>'more ' . $lemma,'features'=>['degree'=>'comparative'],'status'=>'generated','ruleId'=>'en.adv.comparative','source'=>$source],
+            ['id'=>'superlative','label'=>'Superlative','surface'=>'most ' . $lemma,'features'=>['degree'=>'superlative'],'status'=>'generated','ruleId'=>'en.adv.superlative','source'=>$source],
+        ];
+        return ['language'=>'en','partOfSpeech'=>'adverb','lemma'=>$lemma,'paradigmClass'=>$type,'generatorVersion'=>'en-adv-1','forms'=>$forms];
+    }
+
+    public function inflectPronoun(array $input): array
+    {
+        $person = MorphologyInput::choice($input, 'person', ['first','second','third']);
+        $number = MorphologyInput::choice($input, 'number', ['singular','plural']);
+        $type = MorphologyInput::choice($input, 'pronounType', ['personal','possessive','reflexive','demonstrative','interrogative','relative']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_pronouns';
+        $personal = [
+            'first' => ['singular'=>'I','plural'=>'we'],
+            'second' => ['singular'=>'you','plural'=>'you'],
+            'third' => ['singular'=>'he / she / it','plural'=>'they'],
+        ];
+        $possessive = [
+            'first' => ['singular'=>'my / mine','plural'=>'our / ours'],
+            'second' => ['singular'=>'your / yours','plural'=>'your / yours'],
+            'third' => ['singular'=>'his / her / its','plural'=>'their / theirs'],
+        ];
+        $surface = $type === 'possessive' ? $possessive[$person][$number] : $personal[$person][$number];
+        $forms = [['id'=>'prn_' . $type . '_' . $person . '_' . $number,'label'=>ucfirst($person) . ' person ' . $number . ' ' . $type,'surface'=>$surface,'features'=>['person'=>$person,'number'=>$number,'type'=>$type],'status'=>'attested','ruleId'=>'en.pron.' . $type,'source'=>$source]];
+        return ['language'=>'en','partOfSpeech'=>'pronoun','lemma'=>$person . ' ' . $number . ' ' . $type,'paradigmClass'=>$type,'generatorVersion'=>'en-pron-1','forms'=>$forms];
+    }
+
+    public function inflectDeterminer(array $input): array
+    {
+        $type = MorphologyInput::choice($input, 'determinerType', ['definite','indefinite','quantifier','demonstrative','possessive','superlative']);
+        $number = MorphologyInput::choice($input, 'number', ['singular','plural']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_determiners';
+        $values = [
+            'definite' => $number === 'singular' ? 'the' : 'the',
+            'indefinite' => $number === 'singular' ? 'a / an' : '',
+            'quantifier' => 'some / any / many / few / several',
+            'demonstrative' => $number === 'singular' ? 'this / that' : 'these / those',
+            'possessive' => 'my / your / his / her / its / our / their / your',
+            'superlative' => 'the',
+        ];
+        $forms = [['id'=>'det_' . $type . '_' . $number,'label'=>ucfirst($type) . ' ' . $number,'surface'=>$values[$type] ?? '', 'features'=>['type'=>$type,'number'=>$number],'status'=>'attested','ruleId'=>'en.det.' . $type,'source'=>$source]];
+        return ['language'=>'en','partOfSpeech'=>'determiner','lemma'=>$type,'paradigmClass'=>$type,'generatorVersion'=>'en-det-1','forms'=>$forms];
+    }
+
+    public function inflectNumeral(array $input): array
+    {
+        $value = (int) MorphologyInput::requiredText($input, 'value');
+        $type = MorphologyInput::choice($input, 'numeralType', ['cardinal','ordinal']);
+        $source = 'https://en.wiktionary.org/wiki/Category:English_numerals';
+        $cardinals = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+        $ordinals = ['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth'];
+        $list = $type === 'cardinal' ? $cardinals : $ordinals;
+        // Ordinals are 1-based (1→first, 2→second…); cardinals are 0-based.
+        $index = $type === 'ordinal' ? $value - 1 : $value;
+        $surface = $index >= 0 && $index < count($list) ? $list[$index] : (string)$value;
+        $forms = [['id'=>'num_' . $type . '_' . $value,'label'=>ucfirst($type) . ' ' . $value,'surface'=>$surface,'features'=>['value'=>$value,'type'=>$type],'status'=>'attested','ruleId'=>'en.num.' . $type,'source'=>$source]];
+        return ['language'=>'en','partOfSpeech'=>'numeral','lemma'=>(string)$value,'paradigmClass'=>$type,'generatorVersion'=>'en-num-1','forms'=>$forms];
     }
 }

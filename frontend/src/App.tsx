@@ -1,15 +1,30 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { conjugateVerb, describeNoun, getLanguages } from "./api";
+import {
+  conjugateVerb, describeNoun, getLanguages, inflectAdjective,
+  inflectConjunction, inflectPreposition, inflectAdverb,
+  inflectPronoun, inflectDeterminer, inflectNumeral,
+} from "./api";
 import type {
   LanguageInfo,
   LanguageInputField,
+  LanguageOperation,
   LexemeMeaning,
+  AdjectiveResult,
+  AdverbResult,
+  ConjunctionResult,
+  DeterminerResult,
+  NumeralResult,
   NounResult,
+  PrepositionResult,
+  PronounResult,
   VerbForm,
   VerbResult,
 } from "./types";
+import { MembershipProvider } from "./MembershipContext";
+import { MembershipPanel } from "./MembershipPanel";
+import { SentenceAnalysis } from "./SentenceAnalysis";
 
-type ViewMode = "verbs" | "nouns";
+type ViewMode = "verbs" | "nouns" | "adjectives" | "conjunctions" | "prepositions" | "adverbs" | "pronouns" | "determiners" | "numerals" | "sentences";
 type InputValue = string | string[];
 type InputValues = Record<string, InputValue>;
 
@@ -18,7 +33,7 @@ const defaultInputValues = (fields: LanguageInputField[]): InputValues =>
     values[field.name] = field.type === "checkboxes"
       ? []
       : field.type === "select"
-        ? field.options[0]?.value ?? ""
+        ? field.options?.[0]?.value ?? ""
         : "";
     return values;
   }, {});
@@ -34,20 +49,19 @@ const groupLanguages = (items: LanguageInfo[]): Map<string, LanguageInfo[]> => {
   return groups;
 };
 
-const App = () => {
+const AppInner = () => {
   const [languages, setLanguages] = useState<LanguageInfo[]>([]);
   const [selectedLanguageCode, setSelectedLanguageCode] = useState("ja");
   const [mode, setMode] = useState<ViewMode>("verbs");
   const [lemma, setLemma] = useState("書く");
   const [inputValues, setInputValues] = useState<InputValues>({});
-  const [result, setResult] = useState<VerbResult | NounResult | null>(null);
+  const [result, setResult] = useState<VerbResult | NounResult | AdjectiveResult | ConjunctionResult | PrepositionResult | AdverbResult | PronounResult | DeterminerResult | NumeralResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-
     getLanguages()
       .then((items) => {
         if (!active) return;
@@ -60,21 +74,18 @@ const App = () => {
         }
       })
       .catch((requestError: unknown) => {
-        if (active) {
-          setError(requestError instanceof Error ? requestError.message : "The language catalog could not be loaded.");
-        }
+        if (active) setError(requestError instanceof Error ? requestError.message : "The language catalog could not be loaded.");
       })
       .finally(() => {
         if (active) setCatalogLoading(false);
       });
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   const selectedLanguage = languages.find((item) => item.code === selectedLanguageCode) ?? null;
-  const operation = selectedLanguage?.morphology[mode] ?? null;
+  const operation = mode === "sentences"
+    ? null
+    : (selectedLanguage?.morphology as Record<string, LanguageOperation | undefined> | undefined)?.[mode] ?? null;
   const languageGroups = groupLanguages(languages);
 
   const selectLanguage = (code: string) => {
@@ -89,10 +100,12 @@ const App = () => {
 
   const selectMode = (nextMode: ViewMode) => {
     setMode(nextMode);
-    setLemma(nextMode === "nouns"
-      ? selectedLanguage?.exampleNoun ?? selectedLanguage?.exampleLemma ?? ""
-      : selectedLanguage?.exampleLemma ?? "");
-    setInputValues(defaultInputValues(selectedLanguage?.morphology[nextMode].fields ?? []));
+    if (nextMode !== "sentences") {
+      setLemma(nextMode === "nouns"
+        ? selectedLanguage?.exampleNoun ?? selectedLanguage?.exampleLemma ?? ""
+        : selectedLanguage?.exampleLemma ?? "");
+      setInputValues(defaultInputValues((selectedLanguage?.morphology as Record<string, LanguageOperation | undefined>)?.[nextMode]?.fields ?? []));
+    }
     setResult(null);
     setError(null);
   };
@@ -112,7 +125,7 @@ const App = () => {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (selectedLanguage === null || operation?.status !== "available") return;
+    if (selectedLanguage === null || (operation !== null && operation.status !== "available")) return;
 
     setBusy(true);
     setError(null);
@@ -122,7 +135,21 @@ const App = () => {
       const request: Record<string, InputValue> = { lemma, ...inputValues };
       const data = mode === "verbs"
         ? await conjugateVerb(selectedLanguage.code, request)
-        : await describeNoun(selectedLanguage.code, request);
+        : mode === "nouns"
+          ? await describeNoun(selectedLanguage.code, request)
+          : mode === "adjectives"
+            ? await inflectAdjective(selectedLanguage.code, request)
+            : mode === "conjunctions"
+              ? await inflectConjunction(selectedLanguage.code, request)
+              : mode === "prepositions"
+                ? await inflectPreposition(selectedLanguage.code, request)
+                : mode === "adverbs"
+                  ? await inflectAdverb(selectedLanguage.code, request)
+                  : mode === "pronouns"
+                    ? await inflectPronoun(selectedLanguage.code, request)
+                    : mode === "determiners"
+                      ? await inflectDeterminer(selectedLanguage.code, request)
+                      : await inflectNumeral(selectedLanguage.code, request);
       setResult(data);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "The request failed.");
@@ -130,6 +157,7 @@ const App = () => {
       setBusy(false);
     }
   };
+
 
   return (
     <main className="page-shell">
@@ -142,10 +170,15 @@ const App = () => {
         </p>
         <h1>Lexical and morphological reference</h1>
         <p className="intro">
-          Choose a language to inspect its available grammatical tools. Forms are
-          generated by language-specific backend modules and shown with their provenance.
+          Choose a language to inspect its available grammatical tools.
+          Sentence analysis is reserved for members.
         </p>
       </header>
+
+      {/* Membership bar */}
+      <nav className="membership-bar" aria-label="Membership">
+        <MembershipPanel />
+      </nav>
 
       <section className="language-choice" aria-label="Language selection">
         <label htmlFor="language">Language</label>
@@ -189,12 +222,40 @@ const App = () => {
         >
           Noun forms
         </button>
+        <button
+          type="button"
+          aria-pressed={mode === "adjectives"}
+          disabled={selectedLanguage?.morphology.adjectives?.status !== "available"}
+          onClick={() => selectMode("adjectives")}
+        >
+          Adjectives
+        </button>
+        {(["conjunctions","prepositions","adverbs","pronouns","determiners","numerals"] as ViewMode[]).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mode === m}
+            disabled={(selectedLanguage?.morphology as Record<string, LanguageOperation | undefined>)?.[m]?.status !== "available"}
+            onClick={() => selectMode(m)}
+          >
+            {m.charAt(0).toUpperCase() + m.slice(1, -1) + "s"}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={mode === "sentences"}
+          onClick={() => selectMode("sentences")}
+          className="sentence-tab"
+        >
+          Sentence analysis
+        </button>
       </nav>
 
       {catalogLoading && <p role="status">Loading language catalog…</p>}
       {error !== null && <p className="error-message" role="alert">{error}</p>}
 
-      {!catalogLoading && selectedLanguage !== null && operation?.status === "available" && (
+      {/* Morphology form */}
+      {!catalogLoading && selectedLanguage !== null && operation !== null && operation.status === "available" && (
         <form className="lookup-form" onSubmit={submit}>
           <p className="operation-note">
             {operation.coverage === "limited" ? "Limited rule set. " : ""}
@@ -234,7 +295,7 @@ const App = () => {
                       }));
                     }}
                   >
-                    {field.options.map((option) => (
+                    {(field.options ?? []).map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
@@ -271,7 +332,7 @@ const App = () => {
                 <legend>{field.label}</legend>
                 {field.description && <p className="field-note">{field.description}</p>}
                 <div className="field-options">
-                  {field.options.map((option) => (
+                  {(field.options ?? []).map((option) => (
                     <label className="checkbox-option" key={option.value}>
                       <input
                         type="checkbox"
@@ -287,29 +348,36 @@ const App = () => {
           })}
 
           <button className="submit-button" type="submit" disabled={busy}>
-            {busy ? "Loading…" : mode === "verbs" ? "Show conjugations" : "Show noun forms"}
+            {busy ? "Loading…" : mode === "verbs" ? "Show conjugations" : mode === "nouns" ? "Show noun forms" : "Show forms"}
           </button>
         </form>
       )}
 
-      {!catalogLoading && selectedLanguage !== null && operation?.status === "planned" && (
-        <section className="unavailable-panel" role="status">
-          <h2>{selectedLanguage.name} morphology is not available yet</h2>
-          <p>
-            No forms are generated until this language has a reviewed backend
-            provider and source-supported rules or data.
-          </p>
-        </section>
+      {/* Sentence analysis (members only) */}
+      {!catalogLoading && selectedLanguage !== null && mode === "sentences" && (
+        <SentenceAnalysis language={selectedLanguage} />
       )}
 
-      {result !== null && (
+      {/* Morphology results */}
+      {result !== null && mode !== "sentences" && (
         result.partOfSpeech === "verb"
           ? <VerbResults result={result} />
-          : <NounResults result={result} />
+          : result.partOfSpeech === "adjective"
+            ? <AdjectiveResults result={result} />
+            : (result as { partOfSpeech: string }).partOfSpeech === "noun"
+              ? <NounResults result={result as NounResult} />
+              : <GenericResults result={result as ConjunctionResult | PrepositionResult | AdverbResult | PronounResult | DeterminerResult | NumeralResult} />
       )}
+
     </main>
   );
 };
+
+const App = () => (
+  <MembershipProvider>
+    <AppInner />
+  </MembershipProvider>
+);
 
 const VerbResults = ({ result }: { result: VerbResult }) => {
   const groupedForms = new Map<string, VerbForm[]>();
@@ -455,12 +523,9 @@ const GermanNounResults = ({ result }: { result: NounResult }) => {
         </div>
       </div>
       <p className="field-note">{result.declension.note}</p>
-<<<<<<< HEAD
       {result.validationNote && (
         <p className="validation-note" role="note">{result.validationNote}</p>
       )}
-=======
->>>>>>> 3b48e0c623bce3c4146b1d8f4d82629aaf2511dc
       {result.forms[0]?.source && (
         <p className="source-attribution">
           Source: <a href={result.forms[0].source} target="_blank" rel="noreferrer">German noun rules</a>
@@ -506,6 +571,56 @@ const GermanNounTable = ({ result, number }: { result: NounResult; number: "sing
     </div>
   );
 };
+
+const AdjectiveResults = ({ result }: { result: AdjectiveResult }) => (
+  <section className="results" aria-labelledby="adjective-results-title">
+    <div className="results-heading">
+      <div>
+        <p className="eyebrow">{result.language} adjective · {result.paradigmClass}</p>
+        <h2 id="adjective-results-title">{result.lemma}</h2>
+      </div>
+      <p className="version">Rule set {result.generatorVersion}</p>
+    </div>
+    {result.notes?.map((note) => <p className="field-note" key={note}>{note}</p>)}
+    <ul className="noun-forms">
+      {result.forms.map((form) => (
+        <li key={form.id}>
+          <span className="form-surface" lang={result.language}>{form.surface}</span>
+          <span>{form.label}</span>
+          <span>{Object.entries(form.features).map(([key, value]) => `${key}: ${value}`).join("; ")}</span>
+          <code>{form.ruleId}</code>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+const GenericResults = ({ result }: { result: ConjunctionResult | PrepositionResult | AdverbResult | PronounResult | DeterminerResult | NumeralResult }) => (
+  <section className="results" aria-labelledby="generic-results-title">
+    <div className="results-heading">
+      <div>
+        <p className="eyebrow">{result.language} {result.partOfSpeech} . {result.paradigmClass}</p>
+        <h2 id="generic-results-title">{result.lemma}</h2>
+        {("englishMeanings" in result && (result as {englishMeanings?: LexemeMeaning[]}).englishMeanings && (result as {englishMeanings?: LexemeMeaning[]}).englishMeanings!.length > 0) && (
+          <EnglishMeanings meanings={(result as {englishMeanings?: LexemeMeaning[]}).englishMeanings!} />
+        )}
+      </div>
+      <p className="version">Rule set {result.generatorVersion}</p>
+    </div>
+    {("notes" in result && (result as {notes?: string[]}).notes) && ((result as {notes?: string[]}).notes ?? []).map((note) => <p className="field-note" key={note}>{note}</p>)}
+    <ul className="noun-forms">
+      {result.forms.map((form) => (
+        <li key={form.id}>
+          <span className="form-surface" lang={result.language}>{form.surface}</span>
+          <span>{form.label}</span>
+          <span>{Object.entries(form.features).map(([key, value]) => key + ": " + value).join("; ")}</span>
+          <code>{form.ruleId}</code>
+          {form.source && <a href={form.source} target="_blank" rel="noreferrer">source</a>}
+        </li>
+      ))}
+    </ul>
+  </section>
+);
 
 const EnglishMeanings = ({ meanings }: { meanings: LexemeMeaning[] }) => (
   <div className="english-meanings" lang="en" aria-label="English meanings">
