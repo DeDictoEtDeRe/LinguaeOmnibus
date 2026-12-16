@@ -25,13 +25,25 @@ button, input, select {
 }
 
 .masthead {
-  max-width: 760px;
+  max-width: 980px;
   padding-bottom: 1.5rem;
   border-bottom: 1px solid #aaa18e;
 }
 
-.masthead-emblem {
+.masthead-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 1rem;
+}
+
+.masthead-content {
+  max-width: 760px;
+}
+
+.masthead-emblem {
+  flex: 0 0 auto;
 }
 
 .masthead-emblem img {
@@ -224,16 +236,75 @@ td code { color: #6d2839; font-size: .78rem; }
   .lookup-form { grid-template-columns: 1fr; }
   .lookup-form fieldset { grid-column: auto; }
   .table-scroll { margin-inline: -1rem; }
-  .masthead-emblem img { width: 56px; height: 56px; }
+  .masthead-top { flex-direction: column; align-items: flex-start; }
+.masthead-bar-membership { width: 100%; }
+.masthead-emblem img { width: 56px; height: 56px; }
 }
 
 /* ── Membership panel ─────────────────────────────────────────────────── */
-.membership-bar { margin: 1rem 0 0; }
+.membership-bar { margin: 0; flex: 0 1 auto; }
 .membership-panel {
   border: 1px solid #c5bdac;
   background: #fbf8f0;
-  padding: 1rem;
-  max-width: 480px;
+  padding: .55rem;
+  min-width: 220px;
+  min-height: 44px;
+}
+.membership-panel.compact {
+  display: grid;
+  gap: .65rem;
+  justify-items: end;
+  align-content: start;
+  width: auto;
+  max-width: 100%;
+}
+.membership-panel.compact.signed-in {
+  grid-template-columns: auto auto;
+  justify-items: end;
+  align-items: center;
+}
+.membership-panel.compact .membership-email {
+  margin: 0;
+  color: #24231f;
+  font: 600 .9rem/1.3 system-ui, sans-serif;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.membership-actions {
+  display: flex;
+  gap: .5rem;
+  justify-content: end;
+  min-height: 34px;
+  align-items: center;
+}
+.membership-action {
+  min-height: 34px;
+  padding: .45rem .9rem;
+  border: 1px solid #6d2839;
+  border-radius: 2px;
+  background: #6d2839;
+  color: #fffaf0;
+  font: 600 .85rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.membership-action.ghost {
+  background: transparent;
+  color: #6d2839;
+  border-color: #c5bdac;
+}
+.membership-action.ghost:hover,
+.membership-action:hover {
+  background: #eee7d9;
+}
+.membership-action.primary:hover {
+  background: #5b2030;
+}
+.membership-action:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }
 .membership-tabs { display: flex; gap: .25rem; margin-bottom: 1rem; }
 .membership-tab {
@@ -247,7 +318,17 @@ td code { color: #6d2839; font-size: .78rem; }
   cursor: pointer;
 }
 .membership-tab.active { background: #6d2839; color: #fffaf0; border-color: #6d2839; }
-.membership-form { display: grid; gap: .75rem; }
+.membership-form {
+  display: grid;
+  gap: .55rem;
+  width: min(360px, 80vw);
+  padding: .75rem;
+  border: 1px solid #c5bdac;
+  background: #fffaf0;
+}
+.membership-form .membership-action.submit {
+  justify-self: end;
+}
 .membership-field { display: grid; gap: .3rem; }
 .membership-field input {
   min-height: 2.6rem;
@@ -340,4 +421,52 @@ td code { color: #6d2839; font-size: .78rem; }
   font-size: .6rem;
   color: #6d2839;
   vertical-align: middle;
+}
+
+/* ── Account pages ────────────────────────────────────────────────────── */
+.auth-page {
+  margin-top: 1.5rem;
+  border: 1px solid #c5bdac;
+  background: #fbf8f0;
+  padding: 1.25rem;
+}
+
+.auth-page-inner {
+  display: grid;
+  gap: 1rem;
+  max-width: 560px;
+}
+
+.auth-page h2 {
+  font-size: 1.75rem;
+}
+
+.auth-page .field-note {
+  max-width: 520px;
+}
+
+.auth-form {
+  display: grid;
+  gap: .9rem;
+}
+
+.auth-field {
+  display: grid;
+  gap: .4rem;
+  font: 600 .9rem/1.4 system-ui, sans-serif;
+  color: #36342e;
+}
+
+.auth-field input {
+  min-height: 2.65rem;
+  padding: .55rem .7rem;
+  border: 1px solid #938b7c;
+  border-radius: 2px;
+  background: white;
+  color: #24231f;
+  font: inherit;
+}
+
+.auth-page .submit-button {
+  justify-self: start;
 }

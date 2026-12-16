@@ -20,11 +20,12 @@ import type {
   VerbForm,
   VerbResult,
 } from "./types";
-import { MembershipProvider } from "./MembershipContext";
-import { MembershipPanel } from "./MembershipPanel";
+import { MembershipProvider, useMembership } from "./MembershipContext";
+import { SignInView } from "./SignInView";
+import { CreateAccountView } from "./CreateAccountView";
 import { SentenceAnalysis } from "./SentenceAnalysis";
 
-type ViewMode = "verbs" | "nouns" | "adjectives" | "conjunctions" | "prepositions" | "adverbs" | "pronouns" | "determiners" | "numerals" | "sentences";
+export type ViewMode = "verbs" | "nouns" | "adjectives" | "conjunctions" | "prepositions" | "adverbs" | "pronouns" | "determiners" | "numerals" | "sentences" | "signin" | "create-account";
 type InputValue = string | string[];
 type InputValues = Record<string, InputValue>;
 
@@ -50,6 +51,7 @@ const groupLanguages = (items: LanguageInfo[]): Map<string, LanguageInfo[]> => {
 };
 
 const AppInner = () => {
+  const { member, logout, isMember } = useMembership();
   const [languages, setLanguages] = useState<LanguageInfo[]>([]);
   const [selectedLanguageCode, setSelectedLanguageCode] = useState("ja");
   const [mode, setMode] = useState<ViewMode>("verbs");
@@ -100,7 +102,7 @@ const AppInner = () => {
 
   const selectMode = (nextMode: ViewMode) => {
     setMode(nextMode);
-    if (nextMode !== "sentences") {
+    if (nextMode !== "sentences" && nextMode !== "signin" && nextMode !== "create-account") {
       setLemma(nextMode === "nouns"
         ? selectedLanguage?.exampleNoun ?? selectedLanguage?.exampleLemma ?? ""
         : selectedLanguage?.exampleLemma ?? "");
@@ -162,23 +164,41 @@ const AppInner = () => {
   return (
     <main className="page-shell">
       <header className="masthead">
-        <div className="masthead-emblem" aria-hidden="true">
-          <img src="/emblem-domitus-orbis.jpg" alt="" width="72" height="72" />
+        <div className="masthead-top">
+          <div className="masthead-emblem" aria-hidden="true">
+            <img src="/emblem-domitus-orbis.jpg" alt="" width="72" height="72" />
+          </div>
+          <nav className="membership-bar" aria-label="Membership">
+            {isMember && member !== null ? (
+              <div className="membership-actions">
+                <span className="membership-email" title={member.email}>{member.email}</span>
+                <button className="membership-action ghost" type="button" onClick={logout}>
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="membership-actions">
+                <button className="membership-action ghost" type="button" onClick={() => selectMode("signin")}>
+                  Sign in
+                </button>
+                <button className="membership-action primary" type="button" onClick={() => selectMode("create-account")}>
+                  Create account
+                </button>
+              </div>
+            )}
+          </nav>
         </div>
-        <p className="eyebrow">
-          LinguaeOmnibus · {selectedLanguage?.name ?? "Language reference"}
-        </p>
-        <h1>Lexical and morphological reference</h1>
-        <p className="intro">
-          Choose a language to inspect its available grammatical tools.
-          Sentence analysis is reserved for members.
-        </p>
+        <div className="masthead-content">
+          <p className="eyebrow">
+            LinguaeOmnibus · {selectedLanguage?.name ?? "Language reference"}
+          </p>
+          <h1>Lexical and morphological reference</h1>
+          <p className="intro">
+            Choose a language to inspect its available grammatical tools.
+            Sentence analysis is reserved for members.
+          </p>
+        </div>
       </header>
-
-      {/* Membership bar */}
-      <nav className="membership-bar" aria-label="Membership">
-        <MembershipPanel />
-      </nav>
 
       <section className="language-choice" aria-label="Language selection">
         <label htmlFor="language">Language</label>
@@ -253,6 +273,10 @@ const AppInner = () => {
 
       {catalogLoading && <p role="status">Loading language catalog…</p>}
       {error !== null && <p className="error-message" role="alert">{error}</p>}
+
+      {/* Account views */}
+      {mode === "signin" && <SignInView />}
+      {mode === "create-account" && <CreateAccountView />}
 
       {/* Morphology form */}
       {!catalogLoading && selectedLanguage !== null && operation !== null && operation.status === "available" && (
