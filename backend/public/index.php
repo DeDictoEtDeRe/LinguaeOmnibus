@@ -13,7 +13,6 @@ use LinguaeOmnibus\Language\AdverbMorphologyProvider;
 use LinguaeOmnibus\Language\PronounMorphologyProvider;
 use LinguaeOmnibus\Language\DeterminerMorphologyProvider;
 use LinguaeOmnibus\Language\NumeralMorphologyProvider;
-use LinguaeOmnibus\Language\SentenceMorphologyProvider;
 use LinguaeOmnibus\Language\EnglishSentenceAnalyzer;
 use LinguaeOmnibus\Language\MemberRepository;
 use LinguaeOmnibus\Language\SessionTokenService;
@@ -112,10 +111,8 @@ if ($path === '/api/v1/auth/register' && $method === 'POST') {
     $email = strtolower(trim($body['email'] ?? ''));
     $password = $body['password'] ?? '';
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $respond(422, ['error' => ['code' => 'invalid_input', 'message' => 'A valid email address is required.']]);
-        }
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $respond(422, ['error' => ['code' => 'invalid_input', 'message' => 'A valid email address is required.']]);
     }
     if (strlen($password) < 8) {
         $respond(422, ['error' => ['code' => 'invalid_input', 'message' => 'Password must be at least 8 characters.']]);
@@ -254,7 +251,7 @@ if (preg_match('#^/api/v1/languages/([A-Za-z0-9-]+)/sentences/analyze$#', $path,
 
 $legacyRoutes = [
     '/api/v1/japanese/verbs/conjugate' => ['language' => 'ja', 'operation' => 'verbs'],
-    '/api/v1/japanese/nouns/inflect'  => ['language' => 'ja', 'operation' => 'nouns'],
+    '/api/v1/japanese/nouns/inflect'   => ['language' => 'ja', 'operation' => 'nouns'],
 ];
 $route = $legacyRoutes[$path] ?? null;
 
@@ -264,7 +261,7 @@ if ($route === null && preg_match(
     $morphologyMatch
 ) === 1) {
     $route = [
-        'language' => $morphologyMatch[1],
+        'language'  => $morphologyMatch[1],
         'operation' => match (true) {
             str_starts_with($morphologyMatch[2], 'verbs/')        => 'verbs',
             str_starts_with($morphologyMatch[2], 'nouns/')       => 'nouns',

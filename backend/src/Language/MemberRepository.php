@@ -9,11 +9,7 @@ use SQLite3;
 
 final class MemberRepository
 {
-    private static function dbPath(): string
-    {
-        return getenv('LINGUAEOMNIBUS_DB_PATH')
-            ?: __DIR__ . '/../../data/linguaeomnibus.sqlite';
-    }
+    private const DB_PATH = __DIR__ . '/../../data/linguaeomnibus.sqlite';
 
     /**
      * @return array<string, mixed>
@@ -81,11 +77,11 @@ final class MemberRepository
 
     private function connect(): PDO
     {
-        $directory = dirname(self::dbPath());
+        $directory = dirname(self::DB_PATH);
         if (!is_dir($directory)) {
             mkdir($directory, 0775, true);
         }
-        $pdo = new PDO('sqlite:' . self::dbPath());
+        $pdo = new PDO('sqlite:' . self::DB_PATH);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('PRAGMA journal_mode=WAL');
         $pdo->exec(
